@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Chessground } from '@lichess-org/chessground';
+import type { Api } from '@lichess-org/chessground/api';
+import type { DrawShape } from '@lichess-org/chessground/draw';
+import type { Key } from '@lichess-org/chessground/types';
+import { Chess, type Square } from 'chess.js';
+import { Motor, criarNoNavegador } from '../nucleo/motor';
+import { memoria } from '../nucleo/memoria';
+import { falarTexto, san, uciParaMove, usarNotacao } from '../nucleo/notacao';
+
+export const motor = new Motor(criarNoNavegador);
+export const useMemoria = () => { useSyncExternalStore(memoria.ouvir, () => memoria.versao); usarNotacao(memoria.prefs.notacao); return memoria; };
+
+// ---- Voz e som ----------------------------------------------------------------
+export function falar(t: string) {
+  const s = window.speechSynthesis; if (!s) return; s.cancel();
+  const u = new SpeechSynthesisUtterance(falarTexto(t)); u.lang = 'pt-BR'; u.rate = 0.95;
+  const v = s.getVoices(); u.voice = v.find((x) => x.lang.replace('_', '-') === 'pt-BR') ?? v.find((x) => x.lang.startsWith('pt')) ?? null; s.speak(u);
+}
+export const calar = () => window.speechSynthesis?.cancel();
+let audio: AudioContext | null = null;
+export function som(tipo: 'lance' | 'certo' | 'errado') {
+  if (!memoria.prefs.som) return;
+  try {
+    audio ??= new AudioContext(); const notas = tipo === 'lance' ? [220] : tipo === 'certo' ? [523, 784] : [196, 147];
+    notas.forEach((f, i) => { const o = audio!.createOscillator(), g = audio!.createGain(), t = audio!.currentTime + i * 0.12; o.type = tipo === 'lance' ? 'triangle' : 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + (tipo === 'lance' ? 0.07 : 0.22)); o.connect(g).connect(audio!.destination); o.start(t); o.stop(t + 0.25); });
+  } catch { /* sem áudio */ }
+}
+
+// ---- Tabuleiro ----------------------------------------------------------------
+export const seta = (uci: string, cor: 'green' | 'red' | 'blue' | 'yellow' = 'green'): DrawShape => ({ orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush: cor });
+export const casa = (c: string, cor: 'green' | 'red' | 'blue' | 'yellow' = 'blue'): DrawShape => ({ orig: c as Key, brush: cor });
+
+export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo }: { fen: string; lado: 'w' | 'b'; jogavel?: boolean; aoJogar?: (uci: string) => void; formas?: DrawShape[]; ultimo?: string }) {
+  const el = useRef<HTMLDivElement>(null), api = useRef<Api | null>(null), jogar = useRef(aoJogar); jogar.current = aoJogar;
+  const [promo, setPromo] = useState<{ de: string; para: string; cor: 'w' | 'b' } | null>(null);
+  const [volta, setVolta] = useState(0);
+  useEffect(() => { api.current = Chessground(el.current!, { animation: { duration: 220 }, premovable: { enabled: false }, drawable: { enabled: false, visible: true, brushes: { green: { key: 'g', color: '#0b7a35', opacity: 0.92, lineWidth: 13 }, red: { key: 'r', color: '#c0160c', opacity: 0.85, lineWidth: 13 }, blue: { key: 'b', color: '#0a3fb8', opacity: 0.9, lineWidth: 13 }, yellow: { key: 'y', color: '#c77700', opacity: 0.9, lineWidth: 13 } } as any }, highlight: { lastMove: true, check: true }, movable: { free: false }, draggable: { showGhost: true }, coordinates: true });
+    // O tabuleiro pode ter mudado de lugar (letra maior, título, rolagem): mede de novo a cada toque.
+    const medir = () => api.current?.state.dom.bounds.clear(); const alvo = el.current!; alvo.addEventListener('pointerdown', medir, true); alvo.addEventListener('touchstart', medir, { capture: true, passive: true }); alvo.addEventListener('mousedown', medir, true);
+    const ro = new ResizeObserver(() => api.current?.redrawAll()); ro.observe(el.current!); return () => { ro.disconnect(); api.current?.destroy(); }; }, []);
+  useEffect(() => { setPromo(null); }, [fen]);
+  useEffect(() => {
+    const g = new Chess(fen), cor = g.turn() === 'w' ? 'white' as const : 'black' as const; const dests = new Map<Key, Key[]>();
+    if (jogavel) for (const m of g.moves({ verbose: true })) dests.set(m.from as Key, [...(dests.get(m.from as Key) ?? []), m.to as Key]);
+    api.current!.set({ fen, orientation: lado === 'w' ? 'white' : 'black', turnColor: cor, check: g.isCheck() ? cor : false, lastMove: ultimo ? [ultimo.slice(0, 2) as Key, ultimo.slice(2, 4) as Key] : undefined, selectable: { enabled: !!jogavel }, draggable: { enabled: !!jogavel, showGhost: true },
+      movable: { color: jogavel ? cor : undefined, dests, showDests: true, events: { after: (de, para) => {
+        const p = g.get(de as Square);
+        if (p?.type === 'p' && (para[1] === '8' || para[1] === '1')) setPromo({ de, para, cor: p.color }); else { jogar.current?.(de + para); setVolta((v) => v + 1); } // o tabuleiro sempre volta a mostrar a posição oficial
+      } } } });
+    api.current!.setAutoShapes(formas);
+  }, [fen, lado, jogavel, ultimo, JSON.stringify(formas), volta]);
+  return <div className="tabuleiro" data-vez={jogavel ? "sim" : "nao"}><div ref={el} className="cg-wrap" />
+    {promo && <div className="promocao" role="dialog" aria-label="Escolha a peça da promoção"><p>Promover a:</p><div className="linha">
+      {([['q', 'Dama', 'queen'], ['r', 'Torre', 'rook'], ['b', 'Bispo', 'bishop'], ['n', 'Cavalo', 'knight']] as const).map(([t, n, c]) =>
+        <button key={t} onClick={() => { const p = promo; setPromo(null); aoJogar?.(p.de + p.para + t); setVolta((v) => v + 1); }}><span className="cg-wrap amostra">{/* peça */}<i className={`peca-${c}-${promo.cor}`} /></span>{n}</button>)}
+      </div><button className="simples" onClick={() => { setPromo(null); setVolta((v) => v + 1); }}>Cancelar</button></div>}
+  </div>;
+}
+/** Tabuleiro pequeno, só para reconhecer a posição em listas. */
+const GLIFO: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+export function Miniatura({ fen, lado }: { fen: string; lado: 'w' | 'b' }) {
+  const b = new Chess(fen).board(); const l = lado === 'w' ? b : b.map((x) => [...x].reverse()).reverse();
+  return <div className="mini" aria-hidden>{l.flat().map((p, i) => <span key={i} className={((i >> 3) + i) % 2 ? 'e' : 'c'}>{p && <b className={p.color}>{GLIFO[p.type]}{'\uFE0E'}</b>}</span>)}</div>;
+}
+
+// ---- Texto do professor -------------------------------------------------------
+export function Fala({ children, tom = 'neutro', titulo, texto }: { children?: ReactNode; tom?: 'neutro' | 'bom' | 'ruim' | 'alerta'; titulo?: string; texto?: string }) {
+  const t = [titulo, texto].filter(Boolean).join('. ');
+  useEffect(() => { if (memoria.prefs.vozAuto && t) falar(t); return calar; }, [t]);
+  return <section className={`fala ${tom}`} aria-live="polite">{titulo && <h2>{titulo}</h2>}{texto && texto.split('\n').map((x, i) => <p key={i}>{x}</p>)}{children}
+    {texto && 'speechSynthesis' in window && <button className="ouvir" onClick={() => falar(t)}><Icone n="som" /> Ouvir</button>}</section>;
+}
+/** Percorre uma sequência de lances no tabuleiro. */
+export function Sequencia({ fen, ucis, passo, aoMudar, nome }: { fen: string; ucis: string[]; passo: number; aoMudar: (n: number) => void; nome: string }) {
+  const g = new Chess(fen); const itens: string[] = [];
+  for (const u of ucis) { const n = g.moveNumber(), b = g.turn() === 'w'; try { const m = uciParaMove(g, u); itens.push((b ? `${n}. ` : itens.length ? '' : `${n}… `) + san(m.san)); } catch { break; } }
+  return <div className="sequencia"><h3>{nome}</h3><div className="lances">{itens.map((t, i) => <button key={i} className={passo === i + 1 ? 'sel' : ''} aria-current={passo === i + 1} onClick={() => aoMudar(i + 1)}>{t}</button>)}</div>
+    <div className="linha"><button disabled={passo <= 0} onClick={() => aoMudar(passo - 1)}><Icone n="esq" /> Voltar</button><button disabled={passo >= itens.length} onClick={() => aoMudar(passo + 1)}>Avançar <Icone n="dir" /></button></div></div>;
+}
+export function posicaoEm(fen: string, ucis: string[], n: number) { const g = new Chess(fen); let u: string | undefined; for (const x of ucis.slice(0, n)) { try { uciParaMove(g, x); u = x; } catch { break; } } return { fen: g.fen(), ultimo: u }; }
+
+const D: Record<string, string> = {
+  hoje: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', jogar: 'M8 20h8M9 20c0-5 1-6 1-8H8l4-8 4 8h-2c0 2 1 3 1 8', banco: 'M4 6l8-3 8 3v6c0 5-4 8-8 9-4-1-8-4-8-9zM12 8v4M12 15.5v.5', treinar: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01',
+  aberturas: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', analise: 'M4 20V4M4 20h16M7 15l4-5 3 3 5-7', ajustes: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5',
+  som: 'M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11', esq: 'M15 5l-7 7 7 7', dir: 'M9 5l7 7-7 7', certo: 'M5 13l4 4L19 7', x: 'M6 6l12 12M18 6L6 18', desfazer: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10', dica: 'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z',
+};
+export const Icone = ({ n }: { n: keyof typeof D | string }) => <svg className="icone" viewBox="0 0 24 24" aria-hidden><path d={D[n]} /></svg>;
+
+export function Tela({ tabuleiro, children, topo }: { tabuleiro: ReactNode; children: ReactNode; topo?: ReactNode }) { return <div className="mesa"><div className="lado-tab">{topo}{tabuleiro}</div><div className="lado-texto">{children}</div></div>; }
+export function Confirmar({ rotulo, pergunta, sim, aoConfirmar, className }: { rotulo: string; pergunta: string; sim: string; aoConfirmar: () => void; className?: string }) {
+  const [a, setA] = useState(false);
+  return a ? <div className="confirmar"><p>{pergunta}</p><div className="linha"><button className="perigo" onClick={() => { setA(false); aoConfirmar(); }}>{sim}</button><button onClick={() => setA(false)}>Cancelar</button></div></div> : <button className={className} onClick={() => setA(true)}>{rotulo}</button>;
+}
