@@ -6,6 +6,7 @@ import '@fontsource/atkinson-hyperlegible/latin-ext-700.css';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import './estilo.css';
+import './instalar';
 import { App } from './App';
 import { memoria } from './nucleo/memoria';
 import { carregarExercicios } from './nucleo/curso';

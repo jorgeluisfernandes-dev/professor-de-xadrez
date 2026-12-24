@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { memoria } from '../nucleo/memoria';
+import { Instalar } from '../instalar';
 import { Confirmar, falar, useMemoria } from './comum';
 
 export async function salvarCopia() {
@@ -13,6 +14,7 @@ export function Ajustes() {
   const m = useMemoria(), p = m.prefs; const [msg, setMsg] = useState('');
   const op = <K extends keyof typeof p>(k: K, itens: [(typeof p)[K], string][]) => <div className="opcoes">{itens.map(([v, t]) => <button key={String(v)} aria-pressed={p[k] === v} onClick={() => m.mudarPrefs({ [k]: v } as any)}>{t}</button>)}</div>;
   return <div className="pagina estreita"><h1>Ajustes</h1>
+    <Instalar />
     <fieldset><legend>Tamanho das letras</legend>{op('letra', [['normal', 'Normal'], ['grande', 'Grande'], ['enorme', 'Enorme']])}</fieldset>
     <fieldset><legend>Fundo</legend>{op('tema', [['claro', 'Claro'], ['escuro', 'Escuro']])}</fieldset>
     <fieldset><legend>Cores do tabuleiro</legend>{op('tabuleiro', [['azul', 'Azul'], ['verde', 'Verde'], ['madeira', 'Madeira'], ['contraste', 'Alto contraste']])}</fieldset>

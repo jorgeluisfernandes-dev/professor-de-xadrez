@@ -28,6 +28,9 @@ O repositório público mostra o programa, mas não os seus treinos: eles ficam 
 
 Abra o endereço uma vez com internet e espere carregar.
 
+Em **Ajustes**, no alto, use o botão **Instalar neste aparelho**. Se ele não aparecer:
+
+- **Tablet Samsung (navegador da Samsung):** menu, **Adicionar página a**, **Tela inicial**. Saia antes do modo secreto, que apaga o progresso ao fechar.
 - **Tablet Android (Chrome):** menu de três pontos, **Instalar app** ou **Adicionar à tela inicial**.
 - **iPad (Safari):** botão Compartilhar, **Adicionar à Tela de Início**.
 - **Windows e Linux (Chrome ou Edge):** ícone de instalar no fim da barra de endereço, ou menu, **Instalar**.

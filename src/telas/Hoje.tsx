@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MAX_REVISOES, META_EXERCICIOS, aberturasVencidas, cartoesVencidos, feitoHoje, sequenciaDias, temaDoDia } from '../nucleo/curso';
 import { Icone, useMemoria } from './comum';
 import { salvarCopia } from './Ajustes';
+import { Instalar } from '../instalar';
 
 export function Hoje({ ir }: { ir: (t: string, x?: string) => void }) {
   const m = useMemoria(); const f = feitoHoje(), vencidos = cartoesVencidos().length, ab = aberturasVencidas().length, dia = temaDoDia(), seq = sequenciaDias();
@@ -14,7 +15,7 @@ export function Hoje({ ir }: { ir: (t: string, x?: string) => void }) {
     { id: 'jogar', nome: 'Uma partida com o professor', desc: `Adversário em ${m.prefs.nivelAdversario}. Ele interrompe se você errar feio.`, ok: f.partidas > 0, bot: 'Jogar' }];
   const prox = passos.find((p) => !p.ok);
   return <div className="pagina estreita"><h1>Treino de hoje</h1><p>{prox ? (seq > 1 ? `Você está treinando há ${seq} dias seguidos.` : 'Faça um passo por vez, sem pressa.') : 'Tudo feito por hoje. Bom trabalho!'}</p>
-    <ol className="passos">{passos.map((p) => <li key={p.id} className={p.ok ? 'ok' : ''}><span className="marca">{p.ok ? <Icone n="certo" /> : null}</span><div><h2>{p.nome}</h2><p>{p.desc}</p></div><button className={p === prox ? 'principal' : ''} onClick={() => ir(p.id, 'agora')}>{!p.ok ? p.bot : p.id === 'revisar' ? 'Ver banco' : 'Fazer mais'}</button></li>)}</ol>
+    <ol className="passos">{passos.map((p) => <li key={p.id} className={p.ok ? 'ok' : ''}><span className="marca">{p.ok ? <Icone n="certo" /> : null}</span><div><h2>{p.nome}</h2><p>{p.desc}</p></div><button className={p === prox ? 'principal' : ''} onClick={() => ir(p.id, 'agora')}>{!p.ok ? p.bot : p.id === 'revisar' ? 'Ver banco' : 'Fazer mais'}</button></li>)}</ol><Instalar curto />
     {precisaCopia && <div className="cartao destaque"><p>Faz tempo que você não salva uma cópia do seu progresso.</p><button onClick={() => void salvarCopia().catch(() => {})}>Salvar cópia agora</button></div>}</div>;
 }
 function BoasVindas() {
