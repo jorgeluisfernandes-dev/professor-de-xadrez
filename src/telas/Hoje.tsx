@@ -22,6 +22,6 @@ function BoasVindas() {
   const m = useMemoria(); const [n, setN] = useState(900); const p = m.prefs;
   return <div className="pagina estreita"><img src="./icones/capivara.svg" alt="" className="mascote" /><h1>Seu professor de xadrez</h1><p>Ele joga no seu nível, avisa quando você erra e guarda cada erro para você treinar depois.</p>
     <fieldset><legend>Seu rating aproximado</legend><p className="numero">{n}</p><label className="faixa"><span>Ajustar</span><input type="range" min={500} max={1700} step={50} value={n} onChange={(e) => setN(+e.target.value)} aria-label="Seu rating aproximado" /></label><p className="nota">Não precisa ser exato. O professor se ajusta nas primeiras partidas.</p></fieldset>
-    <fieldset><legend>Tamanho das letras</legend><div className="opcoes">{([['normal', 'Normal'], ['grande', 'Grande'], ['enorme', 'Enorme']] as const).map(([v, t]) => <button key={v} aria-pressed={p.letra === v} onClick={() => m.mudarPrefs({ letra: v })}>{t}</button>)}</div></fieldset>
+    <fieldset><legend>Tamanho das letras</legend><div className="opcoes">{([['pequena', 'Pequena'], ['normal', 'Normal'], ['grande', 'Grande']] as const).map(([v, t]) => <button key={v} aria-pressed={p.letra === v} onClick={() => m.mudarPrefs({ letra: v })}>{t}</button>)}</div></fieldset>
     <button className="principal grande" onClick={() => m.mudarPrefs({ boasVindas: true, nivelInicial: n, nivelAdversario: Math.max(400, n - 50) })}>Começar</button></div>;
 }

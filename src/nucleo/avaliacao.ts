@@ -54,6 +54,13 @@ export function precisao(lances: { queda?: number; antes?: number }[]): number |
   return Math.round(quedas.reduce((s, q) => s + nota(q), 0) / quedas.length);
 }
 
+/** Nota curta para a barra, no formato do Lichess: +1,3 · −0,8 · #3 (mate em 3 das brancas) · #−3. */
+export function notaCurta(n: Nota): string {
+  if (n.mate !== null) return `#${n.mate < 0 ? '−' : ''}${Math.abs(n.mate)}`;
+  const c = Math.max(-9900, Math.min(9900, n.cp)) / 100, p = Math.abs(c) >= 10 ? Math.abs(c).toFixed(0) : Math.abs(c).toFixed(1).replace('.', ',');
+  return p === '0,0' ? p : (c > 0 ? '+' : '−') + p;
+}
+
 export function textoNota(n: Nota): string {
   if (n.mate !== null) return n.mate > 0 ? `mate em ${n.mate}` : `leva mate em ${-n.mate}`;
   const p = (n.cp / 100).toFixed(1).replace('.', ',').replace('-', '−');

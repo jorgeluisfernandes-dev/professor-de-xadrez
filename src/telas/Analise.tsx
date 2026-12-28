@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { chance, inverter, precisao, textoNota, type Nota } from '../nucleo/avaliacao';
-import { julgar } from '../nucleo/julgar';
+import { analisarPosicao, julgar } from '../nucleo/julgar';
 import { guardarErro, valeGuardar } from '../nucleo/cartoes';
 import { memoria, type LanceSalvo, type Partida } from '../nucleo/memoria';
 import { buscarPartidas, lerPgn } from '../nucleo/importar';
@@ -10,7 +10,7 @@ import { san } from '../nucleo/notacao';
 import type { Pedido } from './Jogar';
 import { carregarAberturas, nomeAbertura } from './Aberturas';
 import { Lances } from './Jogar';
-import { Fala, Icone, Tabuleiro, Tela, motor, seta, useMemoria } from './comum';
+import { Fala, Icone, Regua, Tabuleiro, Tela, motor, paraBrancas, seta, useMemoria } from './comum';
 
 const RES = { v: 'Vitória', d: 'Derrota', e: 'Empate', '*': 'Em andamento' };
 export function Analise({ id, ir, jogarPosicao }: { id?: string; ir: (t: string, x?: string) => void; jogarPosicao: (p: Pedido) => void }) {
@@ -29,6 +29,7 @@ export function Analise({ id, ir, jogarPosicao }: { id?: string; ir: (t: string,
 }
 type LanceNota = LanceSalvo & { nota?: Nota }; // nota do ponto de vista das brancas, depois do lance
 function Rever({ p, aoSair, jogarPosicao }: { p: Partida; aoSair: () => void; jogarPosicao: (x: Pedido) => void }) {
+  const m = useMemoria(), barra = m.prefs.barra; const [vivas, setVivas] = useState<Record<string, Nota>>({});
   const [n, setN] = useState(0), [prog, setProg] = useState<number | null>(null), [ab, setAb] = useState(''), [erro, setErro] = useState(''), [guardados, setGuardados] = useState<number | null>(null); const vivo = useRef(true); const ls = p.lances as LanceNota[]; const completa = ls.some((l) => l.nota);
   useEffect(() => { vivo.current = true; carregarAberturas().then((c) => { if (vivo.current) setAb(nomeAbertura(c, ls.map((l) => l.fen))); }).catch(() => {}); return () => { vivo.current = false; motor.cancelar(); }; }, []);
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches('input,textarea,select')) return; if (e.key === 'ArrowRight') setN((x) => Math.min(ls.length, x + 1)); if (e.key === 'ArrowLeft') setN((x) => Math.max(0, x - 1)); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [ls.length]);
@@ -47,13 +48,21 @@ function Rever({ p, aoSair, jogarPosicao }: { p: Partida; aoSair: () => void; jo
     } catch { if (vivo.current) setErro('A análise parou. Tente de novo.'); } finally { if (vivo.current) setProg(null); }
   }
   const l = n ? ls[n - 1] : null, fenAntes = n > 1 ? ls[n - 2].fen : p.fenInicial, fen = l ? l.fen : p.fenInicial; const errosMeus = ls.map((x, i) => ({ x, i })).filter(({ x }) => x.aluno && (x.classe === 'erro' || x.classe === 'capivarada')); const prox = errosMeus.find(({ i }) => i + 1 > n);
+  // Sem análise completa, a barra avalia só a posição que está na tela.
+  const notaVista = l?.nota ?? vivas[fen];
+  useEffect(() => {
+    if (!barra || prog !== null || notaVista) return; let vale = true;
+    const t = setTimeout(() => { motor.cancelar(); analisarPosicao(motor, fen).then((x) => { if (vale && x[0]) setVivas((o) => ({ ...o, [fen]: paraBrancas(fen, x[0]) })); }).catch(() => {}); }, 250);
+    return () => { vale = false; clearTimeout(t); };
+  }, [fen, prog, barra, !!notaVista]);
+  const tab = <Tabuleiro fen={fen} ultimo={l?.uci} lado={p.cor} formas={l?.melhor && l.melhor !== l.uci && (l.queda ?? 0) >= 5 ? [seta(l.melhor, 'green')] : []} />;
   const NC = { capivarada: 'Capivarada', erro: 'Erro', imprecisao: 'Imprecisão', bom: 'Bom lance', melhor: 'Ótimo lance' };
-  return <Tela topo={<h1 className="titulo-tab">{p.titulo ?? 'Partida contra o computador'}</h1>} tabuleiro={<><Tabuleiro fen={fen} ultimo={l?.uci} lado={p.cor} formas={l?.melhor && l.melhor !== l.uci && (l.queda ?? 0) >= 5 ? [seta(l.melhor, 'green')] : []} />
+  return <Tela topo={<h1 className="titulo-tab">{p.titulo ?? 'Partida contra o computador'}</h1>} tabuleiro={<>{barra ? <Regua fen={fen} lado={p.cor} nota={notaVista}>{tab}</Regua> : tab}
     <div className="linha centro"><button aria-label="Início" disabled={!n} onClick={() => setN(0)}>Início</button><button disabled={!n} onClick={() => setN(n - 1)}><Icone n="esq" /> Voltar</button><button disabled={n >= ls.length} onClick={() => setN(n + 1)}>Avançar <Icone n="dir" /></button></div></>}>
     {ab && <p className="nota">{ab}</p>}
     {completa && <Grafico ls={ls} n={n} aoIr={setN} />}
     {prog !== null ? <Fala titulo="Analisando a partida"><progress max={ls.length} value={prog} /><p>{prog} de {ls.length} lances</p></Fala>
-      : l ? <Fala tom={l.classe === 'capivarada' ? 'ruim' : l.classe === 'erro' ? 'alerta' : 'neutro'} titulo={`${san(l.san)}${l.classe ? ': ' + NC[l.classe] : ''}`} texto={l.texto}>{l.nota && <p className="nota">Avaliação para as brancas: {textoNota(l.nota)}</p>}{l.melhor && (l.queda ?? 0) >= 5 && <button onClick={() => jogarPosicao({ fen: fenAntes, cor: fenAntes.split(' ')[1] as 'w' | 'b', nivel: memoria.prefs.nivelAdversario, titulo: 'Jogar a partir daqui' })}>Jogar a partir desta posição</button>}</Fala>
+      : l ? <Fala tom={l.classe === 'capivarada' ? 'ruim' : l.classe === 'erro' ? 'alerta' : 'neutro'} titulo={`${san(l.san)}${l.classe ? ': ' + NC[l.classe] : ''}`} texto={l.texto}>{l.nota && !l.san.endsWith('#') && <p className="nota">Avaliação para as brancas: {textoNota(l.nota)}</p>}{l.melhor && (l.queda ?? 0) >= 5 && <button onClick={() => jogarPosicao({ fen: fenAntes, cor: fenAntes.split(' ')[1] as 'w' | 'b', nivel: memoria.prefs.nivelAdversario, titulo: 'Jogar a partir daqui' })}>Jogar a partir desta posição</button>}</Fala>
       : <Fala titulo={completa ? 'Partida analisada' : 'Pronta para analisar'}>{p.precisao != null && <p>Precisão dos seus lances: <strong>{p.precisao}%</strong></p>}{guardados !== null && guardados > 0 && <p>{guardados} {guardados === 1 ? 'erro foi' : 'erros foram'} para o Banco de Capivaradas.</p>}{erro && <p>{erro}</p>}
         <div className="pilha">{!completa && (p.origem === 'app' ? <button className="principal" onClick={() => analisar(p.cor)}>Analisar todos os lances</button> : <><button className={p.cor === 'w' ? 'principal' : ''} onClick={() => analisar('w')}>Analisar: eu joguei de brancas</button><button className={p.cor === 'b' ? 'principal' : ''} onClick={() => analisar('b')}>Analisar: eu joguei de pretas</button></>)}</div></Fala>}
     {prog === null && prox && <button className="principal" onClick={() => setN(prox.i + 1)}>Ir para o próximo erro meu</button>}

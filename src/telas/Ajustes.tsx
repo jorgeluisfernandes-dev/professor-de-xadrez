@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { memoria } from '../nucleo/memoria';
 import { Instalar } from '../instalar';
-import { Confirmar, falar, useMemoria } from './comum';
+import { Confirmar, Tabuleiro, falar, useMemoria } from './comum';
 
 export async function salvarCopia() {
   const d = new Date(), nome = `professor-de-xadrez-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`; const blob = new Blob([memoria.exportar()], { type: 'application/json' });
@@ -15,9 +15,10 @@ export function Ajustes() {
   const op = <K extends keyof typeof p>(k: K, itens: [(typeof p)[K], string][]) => <div className="opcoes">{itens.map(([v, t]) => <button key={String(v)} aria-pressed={p[k] === v} onClick={() => m.mudarPrefs({ [k]: v } as any)}>{t}</button>)}</div>;
   return <div className="pagina estreita"><h1>Ajustes</h1>
     <Instalar />
-    <fieldset><legend>Tamanho das letras</legend>{op('letra', [['normal', 'Normal'], ['grande', 'Grande'], ['enorme', 'Enorme']])}</fieldset>
+    <fieldset><legend>Tamanho das letras</legend>{op('letra', [['pequena', 'Pequena'], ['normal', 'Normal'], ['grande', 'Grande']])}</fieldset>
     <fieldset><legend>Fundo</legend>{op('tema', [['claro', 'Claro'], ['escuro', 'Escuro']])}</fieldset>
-    <fieldset><legend>Cores do tabuleiro</legend>{op('tabuleiro', [['azul', 'Azul'], ['verde', 'Verde'], ['madeira', 'Madeira'], ['contraste', 'Alto contraste']])}</fieldset>
+    <fieldset><legend>Cores do tabuleiro</legend>{op('tabuleiro', [['azul', 'Azul'], ['cinza', 'Cinza (Gray)'], ['verde', 'Verde'], ['madeira', 'Madeira'], ['contraste', 'Alto contraste']])}<div className="prova"><Tabuleiro fen="r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3" lado="w" /></div><p className="nota">Peças: Cburnett, as mesmas do Lichess.</p></fieldset>
+    <fieldset><legend>Barra de avaliação</legend>{op('barra', [[true, 'Mostrar'], [false, 'Esconder']])}<p className="nota">Aparece nas partidas e na análise. Nos exercícios não, para não entregar a resposta.</p></fieldset>
     <fieldset><legend>Leitura em voz alta</legend>{op('vozAuto', [[false, 'Só quando eu pedir'], [true, 'Ler sempre']])}<button className="simples" onClick={() => falar('Olá! Esta é a voz do seu professor de xadrez.')}>Testar a voz</button></fieldset>
     <fieldset><legend>Letras das peças</legend>{op('notacao', [['pt', 'Português: Cf3, Dh5'], ['en', 'Internacional: Nf3, Qh5']])}</fieldset>
     <fieldset><legend>Sons</legend>{op('som', [[true, 'Ligados'], [false, 'Desligados']])}</fieldset>

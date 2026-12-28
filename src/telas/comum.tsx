@@ -6,6 +6,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { Chess, type Square } from 'chess.js';
 import { Motor, criarNoNavegador } from '../nucleo/motor';
 import { memoria } from '../nucleo/memoria';
+import { chance, inverter, notaCurta, textoNota, type Nota } from '../nucleo/avaliacao';
 import { falarTexto, san, uciParaMove, usarNotacao } from '../nucleo/notacao';
 
 export const motor = new Motor(criarNoNavegador);
@@ -39,7 +40,8 @@ export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo }: 
   useEffect(() => { api.current = Chessground(el.current!, { animation: { duration: 220 }, premovable: { enabled: false }, drawable: { enabled: false, visible: true, brushes: { green: { key: 'g', color: '#0b7a35', opacity: 0.92, lineWidth: 13 }, red: { key: 'r', color: '#c0160c', opacity: 0.85, lineWidth: 13 }, blue: { key: 'b', color: '#0a3fb8', opacity: 0.9, lineWidth: 13 }, yellow: { key: 'y', color: '#c77700', opacity: 0.9, lineWidth: 13 } } as any }, highlight: { lastMove: true, check: true }, movable: { free: false }, draggable: { showGhost: true }, coordinates: true });
     // O tabuleiro pode ter mudado de lugar (letra maior, título, rolagem): mede de novo a cada toque.
     const medir = () => api.current?.state.dom.bounds.clear(); const alvo = el.current!; alvo.addEventListener('pointerdown', medir, true); alvo.addEventListener('touchstart', medir, { capture: true, passive: true }); alvo.addEventListener('mousedown', medir, true);
-    const ro = new ResizeObserver(() => api.current?.redrawAll()); ro.observe(el.current!); return () => { ro.disconnect(); api.current?.destroy(); }; }, []);
+    const ro = new ResizeObserver(() => { api.current?.redrawAll(); const alto = alvo.querySelector<HTMLElement>('cg-container')?.offsetHeight; if (alto) alvo.closest<HTMLElement>('.com-regua')?.style.setProperty('--alto', alto + 'px'); }); // a barra fica da altura exata do tabuleiro
+    ro.observe(el.current!); return () => { ro.disconnect(); api.current?.destroy(); }; }, []);
   useEffect(() => { setPromo(null); }, [fen]);
   useEffect(() => {
     const g = new Chess(fen), cor = g.turn() === 'w' ? 'white' as const : 'black' as const; const dests = new Map<Key, Key[]>();
@@ -57,6 +59,17 @@ export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo }: 
         <button key={t} onClick={() => { const p = promo; setPromo(null); aoJogar?.(p.de + p.para + t); setVolta((v) => v + 1); }}><span className="cg-wrap amostra">{/* peça */}<i className={`peca-${c}-${promo.cor}`} /></span>{n}</button>)}
       </div><button className="simples" onClick={() => { setPromo(null); setVolta((v) => v + 1); }}>Cancelar</button></div>}
   </div>;
+}
+/** Passa uma nota de quem joga em `fen` para o ponto de vista das brancas. */
+export const paraBrancas = (fen: string, n: Nota): Nota => { const x = { cp: n.cp, mate: n.mate }; return fen.split(' ')[1] === 'w' ? x : inverter(x); };
+/** Barra de avaliação ao lado do tabuleiro, como no Lichess. `nota` é sempre das brancas; sem nota, mantém a última, mais clara. */
+export function Regua({ fen, lado, nota, children }: { fen: string; lado: 'w' | 'b'; nota?: Nota | null; children: ReactNode }) {
+  const ultima = useRef<Nota>({ cp: 0, mate: null }); const g = new Chess(fen); const mate = g.isCheckmate();
+  const n = mate ? { cp: 0, mate: g.turn() === 'w' ? -1 : 1 } : g.isStalemate() || g.isInsufficientMaterial() ? { cp: 0, mate: null } : nota ?? null;
+  useEffect(() => { if (n) ultima.current = n; });
+  const v = n ?? ultima.current, c = chance(v), pct = v.mate !== null ? c : Math.max(4, Math.min(96, c)), brancas = c >= 50;
+  return <div className="com-regua"><div className={`regua ${lado === 'b' ? 'virada' : ''} ${n ? '' : 'espera'}`} role="img" aria-label={mate ? 'Xeque-mate' : n ? `Avaliação para as brancas: ${textoNota(v)}` : 'Avaliando a posição'}>
+    <i style={{ height: `${pct}%` }} /><b className={brancas ? 'br' : 'pr'}>{mate ? '#' : notaCurta(v)}</b></div>{children}</div>;
 }
 /** Tabuleiro pequeno, só para reconhecer a posição em listas. */
 const GLIFO: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };

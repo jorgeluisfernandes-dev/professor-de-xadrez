@@ -9,11 +9,11 @@ export interface Tentativa extends Base { tipo: 'exercicio' | 'revisao' | 'abert
 export interface NivelTema extends Base { nivel: number; n: number; certos: number }
 export interface Abertura extends Base { srs: Card; vezes: number; erros: number }
 export interface Prefs extends Base {
-  letra: 'normal' | 'grande' | 'enorme'; tema: 'claro' | 'escuro'; tabuleiro: 'azul' | 'verde' | 'madeira' | 'contraste'; notacao: 'pt' | 'en';
+  letra: 'pequena' | 'normal' | 'grande'; tema: 'claro' | 'escuro'; tabuleiro: 'azul' | 'cinza' | 'verde' | 'madeira' | 'contraste'; barra: boolean; notacao: 'pt' | 'en';
   vozAuto: boolean; interromper: 'erros' | 'capivaradas' | 'nunca'; nivelAdversario: number; adaptavel: boolean; partidasAdaptadas: number;
   corPreferida: 'w' | 'b' | 'sorteio'; boasVindas: boolean; ultimaCopia: number; usuarioLichess: string; usuarioChesscom: string; som: boolean; nivelInicial: number;
 }
-export const PREFS: Prefs = { id: 'prefs', em: 0, letra: 'grande', tema: 'claro', tabuleiro: 'azul', notacao: 'pt', vozAuto: false, interromper: 'erros', nivelAdversario: 850, adaptavel: true, partidasAdaptadas: 0, corPreferida: 'sorteio', boasVindas: false, ultimaCopia: 0, usuarioLichess: '', usuarioChesscom: '', som: true, nivelInicial: 900 };
+export const PREFS: Prefs = { id: 'prefs', em: 0, letra: 'normal', tema: 'claro', tabuleiro: 'azul', barra: true, notacao: 'pt', vozAuto: false, interromper: 'erros', nivelAdversario: 850, adaptavel: true, partidasAdaptadas: 0, corPreferida: 'sorteio', boasVindas: false, ultimaCopia: 0, usuarioLichess: '', usuarioChesscom: '', som: true, nivelInicial: 900 };
 
 const LOJAS = ['partidas', 'cartoes', 'tentativas', 'niveis', 'aberturas', 'prefs'] as const;
 export type Loja = (typeof LOJAS)[number];
@@ -48,7 +48,7 @@ class Memoria {
     this.dados.get(l)!.set(x.id, x); if (!this.db) return;
     try { this.db.transaction(l, 'readwrite').objectStore(l).put(x); } catch (e) { console.error('Falha ao gravar', e); }
   }
-  get prefs(): Prefs { return { ...PREFS, ...(this.dados.get('prefs')!.get('prefs') as Prefs | undefined) }; }
+  get prefs(): Prefs { const p = { ...PREFS, ...(this.dados.get('prefs')!.get('prefs') as Prefs | undefined) }; if ((p.letra as string) === 'enorme') p.letra = 'grande'; return p; } // "enorme" existiu até dez/2026
   mudarPrefs(p: Partial<Prefs>) { this.salvar('prefs', { ...this.prefs, ...p }); }
 
   exportar(): string { return JSON.stringify({ app: 'professor-de-xadrez', versao: 1, data: new Date().toISOString(), dados: Object.fromEntries(LOJAS.map((l) => [l, [...this.dados.get(l)!.values()]])) }); }

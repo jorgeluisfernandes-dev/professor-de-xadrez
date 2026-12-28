@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { lanceAdversario, NIVEL_MAX, NIVEL_MIN, proximoNivel } from '../nucleo/adversario';
-import { chance, precisao } from '../nucleo/avaliacao';
+import { chance, precisao, type Nota } from '../nucleo/avaliacao';
 import { analisarPosicao, julgar, type Julgamento } from '../nucleo/julgar';
 import { guardarErro, valeGuardar } from '../nucleo/cartoes';
 import { memoria, novoId, type LanceSalvo, type Partida } from '../nucleo/memoria';
@@ -9,7 +9,7 @@ import { san } from '../nucleo/notacao';
 import { dicasPara, resumoChance } from '../nucleo/professor';
 import { Cancelado, type Linha } from '../nucleo/motor';
 import { registrarFinal } from './Treinar';
-import { Confirmar, Fala, Icone, Sequencia, Tabuleiro, Tela, casa, motor, posicaoEm, seta, som, useMemoria } from './comum';
+import { Confirmar, Fala, Icone, Regua, Sequencia, Tabuleiro, Tela, casa, motor, paraBrancas, posicaoEm, seta, som, useMemoria } from './comum';
 
 export interface Pedido { fen?: string; cor?: 'w' | 'b'; nivel?: number; titulo?: string; final?: { id: string; objetivo: 'v' | 'e'; dica: string } }
 type Fase = 'aluno' | 'avaliando' | 'interrompido' | 'adversario' | 'fim';
@@ -33,6 +33,7 @@ function Preparar({ pendente, aoContinuar, aoComecar }: { pendente?: Partida; ao
       <p>{p.adaptavel ? <>Agora em <strong>{p.nivelAdversario}</strong>. Sobe quando você vence e desce quando você perde.</> : <>Fica sempre em <strong>{p.nivelAdversario}</strong>.</>}</p>
       <label className="faixa"><span>Ajustar</span><input type="range" min={NIVEL_MIN} max={NIVEL_MAX} step={50} value={p.nivelAdversario} onChange={(e) => m.mudarPrefs({ nivelAdversario: +e.target.value })} aria-label="Força do adversário" /></label><p className="nota">Os números são aproximados. Use-os para comparar, não como rating oficial.</p></fieldset>
     <fieldset><legend>Quando o professor interrompe</legend><div className="opcoes">{([['erros', 'Erros e capivaradas'], ['capivaradas', 'Só capivaradas'], ['nunca', 'Só no fim']] as const).map(([v, t]) => <button key={v} aria-pressed={p.interromper === v} onClick={() => m.mudarPrefs({ interromper: v })}>{t}</button>)}</div></fieldset>
+    <fieldset><legend>Barra de avaliação</legend><div className="opcoes"><button aria-pressed={p.barra} onClick={() => m.mudarPrefs({ barra: true })}>Mostrar</button><button aria-pressed={!p.barra} onClick={() => m.mudarPrefs({ barra: false })}>Esconder</button></div><p className="nota">Mostra, ao lado do tabuleiro, quem está melhor, e diz se o seu lance foi bom.</p></fieldset>
     <button className="principal grande" onClick={() => aoComecar(p.corPreferida === 'sorteio' ? (Math.random() < 0.5 ? 'w' : 'b') : p.corPreferida)}>Começar partida</button></div>;
 }
 
@@ -41,11 +42,12 @@ function Partida1({ inicial, final, aoSair, aoRepetir, ir }: { inicial: Partida;
   const [mostrar, setMostrar] = useState(false); const [grau, setGrau] = useState(0); const [dicas, setDicas] = useState<[string, string, string] | null>(null); const [melhorUci, setMelhorUci] = useState('');
   const [quem, setQuem] = useState<'melhor' | 'feito'>('melhor'); const [passo, setPasso] = useState(0); const [aviso, setAviso] = useState(''); const [falhou, setFalhou] = useState(false); const [novos, setNovos] = useState(0); const [visto, setVisto] = useState<number | null>(null);
   const vez = useRef(0), previa = useRef<{ fen: string; p: Promise<Linha[]> } | null>(null), atual = useRef(p); atual.current = p;
+  const [notas, setNotas] = useState<Record<string, Nota>>({}); const anotar = (f: string, n: Nota) => setNotas((o) => ({ ...o, [f]: n })); // notas das brancas, por posição
   const jogo = useMemo(() => { const g = new Chess(p.fenInicial); p.lances.forEach((l) => g.move(l.uci)); return g; }, [p]);
   const fen = jogo.fen();
 
   const gravar = (x: Partida) => { atual.current = x; setP(x); if (x.lances.length) memoria.salvar('partidas', x); };
-  const preparar = (f: string) => { if (previa.current?.fen !== f) { const pr = analisarPosicao(motor, f); pr.catch(() => {}); previa.current = { fen: f, p: pr }; } return previa.current!.p; };
+  const preparar = (f: string) => { if (previa.current?.fen !== f) { const pr = analisarPosicao(motor, f); pr.then((ls) => { if (ls[0]) anotar(f, paraBrancas(f, ls[0])); }).catch(() => {}); previa.current = { fen: f, p: pr }; } return previa.current!.p; };
 
   // Começa (ou retoma) sempre no ponto certo.
   useEffect(() => { seguir(atual.current); return () => { vez.current++; motor.cancelar(); }; }, []);
@@ -79,6 +81,7 @@ function Partida1({ inicial, final, aoSair, aoRepetir, ir }: { inicial: Partida;
     try { r = await julgar(motor, antes, l.lan, await preparar(antes)); } catch (e) { if (e instanceof Cancelado) return; console.error(e); }
     if (v !== vez.current) return;
     if (r) {
+      anotar(g.fen(), paraBrancas(antes, r.feito));
       n = { ...x, lances: [...x.lances, { ...lance, classe: r.classe, queda: r.queda, antes: chance(r.melhor), melhor: r.melhor.uci, pv: r.melhor.pv.slice(0, 8), tema: r.explicacao?.tema, texto: r.explicacao ? `${r.explicacao.problema}\n${r.explicacao.melhor}` : undefined }] };
       const grave = valeGuardar(r); if (grave && !final) { guardarErro(r, x.id); setNovos((k) => k + 1); }
       const i = memoria.prefs.interromper; const parar = !g.isGameOver() && grave && (i === 'erros' || (i === 'capivaradas' && r.classe === 'capivarada'));
@@ -105,8 +108,11 @@ function Partida1({ inicial, final, aoSair, aoRepetir, ir }: { inicial: Partida;
   else if (fase === 'aluno' && dicas && grau >= 2) formas = grau === 2 ? [casa(melhorUci.slice(0, 2))] : [seta(melhorUci, 'blue')];
   else if (fase === 'fim' && visto !== null) { const l = p.lances[visto]; vista = { fen: visto ? p.lances[visto - 1].fen : p.fenInicial, ultimo: undefined }; formas = [seta(l.uci, 'red'), ...(l.melhor ? [seta(l.melhor, 'green')] : [])]; }
 
+  const nota = fase === 'interrompido' && mostrar && j ? paraBrancas(j.fen, quem === 'melhor' ? j.melhor : j.feito) : notas[vista.fen];
+  const meu = fase === 'aluno' ? p.lances.at(-2) : fase === 'adversario' ? p.lances.at(-1) : undefined; const veredito = m.prefs.barra && meu?.aluno && meu.classe ? <p className="seu-lance">Seu lance {san(meu.san)}: <span className={`etq ${meu.classe}`}>{NOME_CLASSE[meu.classe]}</span></p> : null;
+  const tab = <Tabuleiro fen={vista.fen} ultimo={vista.ultimo} lado={p.cor} jogavel={fase === 'aluno'} aoJogar={jogar} formas={formas} />;
   const erros = p.lances.map((l, i) => ({ l, i })).filter(({ l }) => l.aluno && (l.classe === 'erro' || l.classe === 'capivarada'));
-  return <Tela topo={p.titulo && <h1 className="titulo-tab">{p.titulo}</h1>} tabuleiro={<Tabuleiro fen={vista.fen} ultimo={vista.ultimo} lado={p.cor} jogavel={fase === 'aluno'} aoJogar={jogar} formas={formas} />}>
+  return <Tela topo={p.titulo && <h1 className="titulo-tab">{p.titulo}</h1>} tabuleiro={m.prefs.barra ? <Regua fen={vista.fen} lado={p.cor} nota={nota}>{tab}</Regua> : tab}>
     {fase === 'interrompido' && j && !mostrar && <Fala tom={j.classe === 'capivarada' ? 'ruim' : 'alerta'} titulo={j.matePerdido && j.classe !== 'capivarada' && j.classe !== 'erro' ? 'Você deixou passar um mate' : j.classe === 'capivarada' ? 'Capivarada! Vamos olhar de novo' : 'Este lance é um erro'} texto={j.explicacao!.problema}>
       <p className="nota">{resumoChance(j.melhor, j.feito)}</p>
       <div className="pilha"><button className="principal" onClick={() => tentar()}><Icone n="desfazer" /> Tentar de novo</button><button onClick={() => tentar(true)}><Icone n="dica" /> Quero uma dica</button><button onClick={() => setMostrar(true)}>Mostrar o melhor lance</button><button className="simples" onClick={continuar}>Continuar assim mesmo</button></div></Fala>}
@@ -115,9 +121,9 @@ function Partida1({ inicial, final, aoSair, aoRepetir, ir }: { inicial: Partida;
       <Sequencia fen={j.fen} ucis={(quem === 'melhor' ? j.melhor.pv : j.feito.pv).slice(0, 8)} passo={passo} aoMudar={setPasso} nome={quem === 'melhor' ? 'Se jogar o melhor lance' : 'Se jogar o seu lance'} />
       <div className="pilha"><button className="principal" onClick={jogarMelhor}>Jogar o melhor lance</button><button className="simples" onClick={continuar}>Continuar com o meu lance</button></div></Fala>}
     {fase === 'aluno' && <Fala titulo={jogo.isCheck() ? 'Você está em xeque' : 'Sua vez'} texto={[aviso, dicas && grau ? dicas[grau - 1] : '', !p.lances.length && final ? final.dica : ''].filter(Boolean).join('\n') || undefined}>
-      <div className="pilha"><button onClick={pedirDica} disabled={grau >= 3}><Icone n="dica" /> {grau === 0 ? 'Dica' : grau >= 3 ? 'Não há mais dicas' : 'Mais uma dica'}</button></div></Fala>}
+      {veredito}<div className="pilha"><button onClick={pedirDica} disabled={grau >= 3}><Icone n="dica" /> {grau === 0 ? 'Dica' : grau >= 3 ? 'Não há mais dicas' : 'Mais uma dica'}</button></div></Fala>}
     {fase === 'avaliando' && <Fala titulo="O professor está olhando o seu lance" />}
-    {fase === 'adversario' && <Fala titulo={falhou ? 'O computador não respondeu' : 'O computador está pensando'}>{falhou && <button className="principal" onClick={() => seguir(atual.current)}>Tentar de novo</button>}</Fala>}
+    {fase === 'adversario' && <Fala titulo={falhou ? 'O computador não respondeu' : 'O computador está pensando'}>{veredito}{falhou && <button className="principal" onClick={() => seguir(atual.current)}>Tentar de novo</button>}</Fala>}
     {fase === 'fim' && <Fala tom={p.resultado === 'v' ? 'bom' : 'neutro'} titulo={p.resultado === 'v' ? 'Você venceu!' : p.resultado === 'd' ? 'Você perdeu desta vez' : 'Empate'} texto={p.motivo + '.'}>
       {p.precisao !== null && p.precisao !== undefined && <p>Precisão dos seus lances: <strong>{p.precisao}%</strong></p>}
       {erros.length ? <><h3>Momentos para rever</h3><div className="lista">{erros.map(({ l, i }) => <button key={i} className={visto === i ? 'sel' : ''} onClick={() => setVisto(visto === i ? null : i)}><strong>{Math.floor(i / 2) + 1}{i % 2 ? '…' : '.'} {san(l.san)}</strong> <span className={`etq ${l.classe}`}>{NOME_CLASSE[l.classe!]}</span></button>)}</div>{visto !== null && <p className="explica">{p.lances[visto].texto?.split('\n').join(' ')}</p>}</> : p.lances.some((l) => l.queda !== undefined) && <p>Nenhum erro grave nos lances que ficaram na partida. Muito bem!</p>}

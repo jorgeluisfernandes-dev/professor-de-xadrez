@@ -66,3 +66,11 @@ describe('explicações', () => {
   it('saldo só conta em posição calma', () => { expect(saldo('4k3/8/3p4/4p3/3Q4/8/8/4K3 w - - 0 1', ['d4e5', 'd6e5'], 'w').saldo).toBe(-8); });
   it('notação em português', () => { expect(san('Nf3')).toBe('Cf3'); expect(san('Rxe8+')).toBe('Txe8+'); expect(san('Kb1')).toBe('Rb1'); expect(sequencia(new Chess().fen(), ['e2e4', 'e7e5', 'g1f3'])).toBe('1. e4 e5 2. Cf3'); expect(falarTexto('1. Cf3 captura')).toContain('cavalo f3'); });
 });
+
+describe('barra de avaliação', () => {
+  it('escreve a nota curta no formato do Lichess', async () => {
+    const { notaCurta } = await import('../src/nucleo/avaliacao');
+    expect([130, -80, 0, 4, 1240].map((cp) => notaCurta({ cp, mate: null }))).toEqual(['+1,3', '−0,8', '0,0', '0,0', '+12']);
+    expect([3, -2].map((mate) => notaCurta({ cp: 0, mate }))).toEqual(['#3', '#−2']);
+  });
+});

@@ -1,6 +1,6 @@
 # Professor de Xadrez
 
-Professor de xadrez pessoal, em português, com letra grande. Funciona no navegador do tablet, do Linux e do Windows e, depois da primeira abertura, também sem internet. Não usa inteligência artificial paga, conta nem senha.
+Professor de xadrez pessoal, em português, com letra ajustável. Funciona no navegador do tablet, do Linux e do Windows e, depois da primeira abertura, também sem internet. Não usa inteligência artificial paga, conta nem senha.
 
 ## O que ele faz
 
@@ -10,7 +10,8 @@ Professor de xadrez pessoal, em português, com letra grande. Funciona no navega
 - **Curso:** 12 temas em ordem. A dificuldade sobe e desce conforme os acertos.
 - **Aberturas:** 16 linhas comentadas para aprender e treinar, e um catálogo com milhares de nomes.
 - **Análise:** examina uma partida colada em PGN ou buscada no Lichess ou no Chess.com.
-- **Ajustes:** tamanho da letra, tema escuro, voz, rigor do professor e cópia de segurança.
+- **Barra de avaliação:** ao lado do tabuleiro, nas partidas e na análise, mostra quem está melhor. Pode ser escondida.
+- **Ajustes:** tamanho da letra, cores do tabuleiro, tema escuro, voz, rigor do professor e cópia de segurança.
 
 ## Publicar no GitHub (uma vez só)
 
