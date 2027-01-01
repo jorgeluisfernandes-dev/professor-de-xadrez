@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { memoria } from '../nucleo/memoria';
+import { AbrirArquivo } from './Aula';
 import { Instalar } from '../instalar';
 import { Confirmar, Tabuleiro, falar, useMemoria } from './comum';
 
@@ -22,9 +23,9 @@ export function Ajustes() {
     <fieldset><legend>Leitura em voz alta</legend>{op('vozAuto', [[false, 'Só quando eu pedir'], [true, 'Ler sempre']])}<button className="simples" onClick={() => falar('Olá! Esta é a voz do seu professor de xadrez.')}>Testar a voz</button></fieldset>
     <fieldset><legend>Letras das peças</legend>{op('notacao', [['pt', 'Português: Cf3, Dh5'], ['en', 'Internacional: Nf3, Qh5']])}</fieldset>
     <fieldset><legend>Sons</legend>{op('som', [[true, 'Ligados'], [false, 'Desligados']])}</fieldset>
-    <fieldset><legend>Cópia do seu progresso</legend><p>O progresso fica guardado neste aparelho. Para levar a outro, salve a cópia aqui e abra-a lá. As duas histórias se juntam, e nada se perde.</p>
-      <div className="linha"><button className="principal" onClick={async () => { try { const n = await salvarCopia(); setMsg(`Cópia salva: ${n}`); } catch { setMsg('A cópia não foi salva. Tente de novo.'); } }}>Salvar cópia</button><label className="botao">Abrir cópia<input type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { const r = m.importar(await f.text()); setMsg(r.novos + r.atualizados ? `Pronto: ${r.novos} itens novos e ${r.atualizados} atualizados.` : 'Este aparelho já estava em dia.'); } catch (x) { setMsg((x as Error).message); } }} /></label></div>
+    <fieldset><legend>Cópia do seu progresso</legend><p>O progresso fica guardado neste aparelho. Para levar a outro, salve a cópia aqui e abra-a lá. As duas histórias se juntam, e nada se perde. A cópia leva também os cursos que você abriu.</p>
+      <div className="linha"><button className="principal" onClick={async () => { try { const n = await salvarCopia(); setMsg(`Cópia salva: ${n}`); } catch { setMsg('A cópia não foi salva. Tente de novo.'); } }}>Salvar cópia</button><AbrirArquivo rotulo="Abrir cópia" aoAbrir={setMsg} /></div>
       <p className="nota">{p.ultimaCopia ? `Última cópia: ${new Date(p.ultimaCopia).toLocaleDateString('pt-BR')}.` : 'Você ainda não salvou nenhuma cópia.'}{m.soMemoria && ' Atenção: este navegador não permitiu guardar dados. Salve uma cópia antes de fechar.'}</p>{msg && <p className="aviso" role="status">{msg}</p>}</fieldset>
-    <fieldset><legend>Recomeçar</legend><Confirmar rotulo="Apagar todo o progresso" pergunta="Isto apaga partidas, capivaradas e níveis deste aparelho. Não há como desfazer." sim="Apagar tudo" aoConfirmar={() => { m.apagarTudo(); setMsg('Tudo apagado.'); }} /></fieldset>
+    <fieldset><legend>Recomeçar</legend><Confirmar rotulo="Apagar todo o progresso" pergunta="Isto apaga partidas, capivaradas e níveis deste aparelho. Os cursos ficam. Não há como desfazer." sim="Apagar tudo" aoConfirmar={() => { m.apagarTudo(); setMsg('Tudo apagado.'); }} /></fieldset>
     <p className="nota">Programa livre, licença GPL-3.0. Motor: Stockfish. Tabuleiro: chessground, do Lichess. Exercícios e nomes de aberturas: Lichess, uso livre. Letra: Atkinson Hyperlegible, do Braille Institute.</p></div>;
 }

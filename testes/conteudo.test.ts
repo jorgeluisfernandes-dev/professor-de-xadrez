@@ -58,3 +58,19 @@ describe('cópia', () => {
     expect(() => memoria.importar('{"x":1}')).toThrow(); expect(() => memoria.importar('oi')).toThrow();
   });
 });
+
+describe('arquivo de curso', () => {
+  const base = () => ({ app: 'professor-de-xadrez', tipo: 'curso', versao: 1, curso: { id: 'exemplo', nome: 'Curso de exemplo', modulos: [{ id: 'm1', nome: 'Módulo', aulas: [{ id: 'a1', nome: 'Aula', resumo: 'r', intro: ['Olá'], posicoes: [{ id: '1', nome: 'Última fileira', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', lances: ['a1a8'], ideia: 'Veja {Ra8#}', quadro: 'q' }] }] }] } });
+  it('abre, atualiza sem perder progresso e sobrevive ao apagar tudo', async () => {
+    const { abrirArquivo, cursos, textoAula } = await import('../src/nucleo/aulas'); const { memoria } = await import('../src/nucleo/memoria');
+    expect(abrirArquivo(JSON.stringify(base()))).toContain('pronto, com 1 aula'); expect(abrirArquivo(JSON.stringify(base()))).toContain('atualizado');
+    expect(cursos()).toHaveLength(1); expect(memoria.prefs.cursoAberto).toBe('curso:exemplo'); expect(memoria.prefs.id).toBe('prefs'); expect(textoAula('{Ra8#}')).toBe('Ta8#');
+    const copia = memoria.exportar(); memoria.apagarTudo(); expect(cursos()).toHaveLength(1); memoria.remover('prefs', 'curso:exemplo'); expect(cursos()).toHaveLength(0);
+    expect(abrirArquivo(JSON.stringify(base()))).toContain('pronto'); expect(JSON.parse(copia).dados.prefs.some((x: any) => x.id === 'curso:exemplo')).toBe(true); memoria.apagarTudo(); memoria.remover('prefs', 'curso:exemplo');
+  });
+  it('recusa arquivo com defeito sem guardar nada', async () => {
+    const { abrirArquivo, cursos } = await import('../src/nucleo/aulas'); const ruim = (f: (j: any) => void) => { const j = base(); f(j); return () => abrirArquivo(JSON.stringify(j)); };
+    expect(ruim((j) => { j.curso.modulos[0].aulas[0].posicoes[0].lances = ['a1b2']; })).toThrow('posição 1'); expect(ruim((j) => { j.curso.modulos[0].aulas[0].posicoes[0].fen = 'x'; })).toThrow('posição 1');
+    expect(ruim((j) => { j.versao = 9; })).toThrow('mais nova'); expect(ruim((j) => { delete j.curso.modulos; })).toThrow('incompleto'); expect(() => abrirArquivo('oi')).toThrow('não é uma cópia'); expect(cursos()).toHaveLength(0);
+  });
+});

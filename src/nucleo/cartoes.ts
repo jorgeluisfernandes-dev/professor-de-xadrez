@@ -15,7 +15,7 @@ export function guardarErro(j: Julgamento, origem: string): Cartao | null {
   };
   memoria.salvar('cartoes', c); return c as Cartao;
 }
-export function guardarExercicio(e: Exercicio, fenAluno: string, solucao: string[], tema: string, explicacao: string) {
+export function guardarExercicio(e: Pick<Exercicio, 'id'>, fenAluno: string, solucao: string[], tema: string, explicacao: string) {
   const id = 'e:' + e.id, velho = memoria.um('cartoes', id);
   memoria.salvar('cartoes', { id, tipo: 'exercicio', fen: fenAluno, melhor: solucao[0], pv: solucao, solucao, refutacao: [], aceitos: [], problema: '', explicacao, tema, criado: velho?.criado ?? Date.now(), vezes: (velho?.vezes ?? 0) + 1, srs: { ...(velho?.srs.reps ? agendar(velho.srs, 'errei') : novoSrs()), due: amanha() } });
 }

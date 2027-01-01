@@ -8,6 +8,7 @@ Professor de xadrez pessoal, em português, com letra ajustável. Funciona no na
 - **Jogar:** partida contra um adversário de nível ajustável. Se o lance for ruim, o professor interrompe, explica o problema, dá dicas em três graus ou mostra o melhor lance e o porquê.
 - **Capivaradas:** guarda os seus erros e traz cada um de volta na data certa.
 - **Curso:** 12 temas em ordem. A dificuldade sobe e desce conforme os acertos.
+- **Cursos particulares:** o app abre um arquivo de curso, que fica só no aparelho. Este repositório não traz o conteúdo de nenhum curso.
 - **Aberturas:** 16 linhas comentadas para aprender e treinar, e um catálogo com milhares de nomes.
 - **Análise:** examina uma partida colada em PGN ou buscada no Lichess ou no Chess.com.
 - **Barra de avaliação:** ao lado do tabuleiro, nas partidas e na análise, mostra quem está melhor. Pode ser escondida.

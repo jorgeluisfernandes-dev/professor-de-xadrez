@@ -5,15 +5,15 @@ export interface Base { id: string; em: number; fora?: boolean } // em = última
 export interface LanceSalvo { san: string; uci: string; fen: string; aluno: boolean; classe?: Classe; queda?: number; antes?: number; melhor?: string; pv?: string[]; tema?: string; texto?: string }
 export interface Partida extends Base { inicio: number; cor: 'w' | 'b'; nivel: number; adaptavel: boolean; fenInicial: string; lances: LanceSalvo[]; resultado: 'v' | 'd' | 'e' | '*'; motivo?: string; precisao?: number | null; origem: 'app' | 'importada'; titulo?: string }
 export interface Cartao extends Base { tipo: 'capivarada' | 'exercicio'; fen: string; jogado?: string; melhor: string; pv: string[]; refutacao: string[]; aceitos: string[]; solucao?: string[]; problema: string; explicacao: string; tema: string; classe?: Classe; queda?: number; origem?: string; criado: number; vezes: number; srs: Card }
-export interface Tentativa extends Base { tipo: 'exercicio' | 'revisao' | 'abertura' | 'final'; ref: string; tema: string; ok: boolean; ms: number; dicas: number }
+export interface Tentativa extends Base { tipo: 'exercicio' | 'revisao' | 'abertura' | 'final' | 'aula'; ref: string; tema: string; ok: boolean; ms: number; dicas: number }
 export interface NivelTema extends Base { nivel: number; n: number; certos: number }
 export interface Abertura extends Base { srs: Card; vezes: number; erros: number }
 export interface Prefs extends Base {
   letra: 'pequena' | 'normal' | 'grande'; tema: 'claro' | 'escuro'; tabuleiro: 'azul' | 'cinza' | 'verde' | 'madeira' | 'contraste'; barra: boolean; notacao: 'pt' | 'en';
   vozAuto: boolean; interromper: 'erros' | 'capivaradas' | 'nunca'; nivelAdversario: number; adaptavel: boolean; partidasAdaptadas: number;
-  corPreferida: 'w' | 'b' | 'sorteio'; boasVindas: boolean; ultimaCopia: number; usuarioLichess: string; usuarioChesscom: string; som: boolean; nivelInicial: number;
+  corPreferida: 'w' | 'b' | 'sorteio'; boasVindas: boolean; ultimaCopia: number; usuarioLichess: string; usuarioChesscom: string; som: boolean; nivelInicial: number; cursoAberto: string;
 }
-export const PREFS: Prefs = { id: 'prefs', em: 0, letra: 'normal', tema: 'claro', tabuleiro: 'azul', barra: true, notacao: 'pt', vozAuto: false, interromper: 'erros', nivelAdversario: 850, adaptavel: true, partidasAdaptadas: 0, corPreferida: 'sorteio', boasVindas: false, ultimaCopia: 0, usuarioLichess: '', usuarioChesscom: '', som: true, nivelInicial: 900 };
+export const PREFS: Prefs = { id: 'prefs', em: 0, letra: 'normal', tema: 'claro', tabuleiro: 'azul', barra: true, notacao: 'pt', vozAuto: false, interromper: 'erros', nivelAdversario: 850, adaptavel: true, partidasAdaptadas: 0, corPreferida: 'sorteio', boasVindas: false, ultimaCopia: 0, usuarioLichess: '', usuarioChesscom: '', som: true, nivelInicial: 900, cursoAberto: '' };
 
 const LOJAS = ['partidas', 'cartoes', 'tentativas', 'niveis', 'aberturas', 'prefs'] as const;
 export type Loja = (typeof LOJAS)[number];
@@ -60,7 +60,7 @@ class Memoria {
     let novos = 0, atualizados = 0;
     for (const l of LOJAS) for (const x of (Array.isArray(j.dados[l]) ? j.dados[l] : []) as Base[]) {
       if (typeof x?.id !== 'string' || typeof x.em !== 'number') continue;
-      if (l === 'prefs' && this.dados.get(l)!.has(x.id)) { // tamanho de letra e cores são de cada aparelho; a força do adversário acompanha o aluno
+      if (x.id === 'prefs' && this.dados.get(l)!.has(x.id)) { // tamanho de letra e cores são de cada aparelho; a força do adversário acompanha o aluno
         const dele = x as Prefs, meu = this.prefs;
         if (dele.partidasAdaptadas > meu.partidasAdaptadas) this.gravar('prefs', { ...meu, nivelAdversario: dele.nivelAdversario, partidasAdaptadas: dele.partidasAdaptadas, em: Date.now() } as Base);
         continue;
@@ -70,7 +70,8 @@ class Memoria {
     }
     this.avisar(); return { novos, atualizados };
   }
-  apagarTudo() { for (const l of LOJAS) { this.dados.get(l)!.clear(); this.db?.transaction(l, 'readwrite').objectStore(l).clear(); } this.avisar(); }
+  /** Apaga o progresso, mas não os cursos que o aluno abriu. */
+  apagarTudo() { const cursos = this.todos('prefs').filter((x) => x.id !== 'prefs'); for (const l of LOJAS) { this.dados.get(l)!.clear(); this.db?.transaction(l, 'readwrite').objectStore(l).clear(); } cursos.forEach((c) => this.gravar('prefs', c)); this.avisar(); }
 }
 export const memoria = new Memoria();
 

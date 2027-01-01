@@ -7,10 +7,10 @@ import type { Cartao } from '../nucleo/memoria';
 import { Fala, Icone, Sequencia, Tabuleiro, Tela, casa, motor, posicaoEm, seta, som } from './comum';
 
 export interface Resultado { ok: boolean; dicas: number; ms: number; explicacao: string; fenAluno: string; solucao: string[] }
-interface Props { titulo: string; subtitulo?: string; fen: string; lances: string[]; alunoComeca: boolean; cartao?: Cartao; aoTerminar: (r: Resultado) => string | undefined; aoProxima: () => void; rotuloProxima: string; aoSair: () => void }
+interface Props { titulo: string; subtitulo?: string; fen: string; lances: string[]; alunoComeca: boolean; cartao?: Cartao; ideia?: string; explicacao?: string; aoTerminar: (r: Resultado) => string | undefined; aoProxima: () => void; rotuloProxima: string; aoSair: () => void }
 
 /** Resolve exercícios de vários lances e cartões do Banco de Capivaradas. */
-export function Resolver({ titulo, subtitulo, fen, lances, alunoComeca, cartao, aoTerminar, aoProxima, rotuloProxima, aoSair }: Props) {
+export function Resolver({ titulo, subtitulo, fen, lances, alunoComeca, cartao, ideia, explicacao: propria, aoTerminar, aoProxima, rotuloProxima, aoSair }: Props) {
   const inicio0 = alunoComeca ? 0 : 1; const base = posicaoEm(fen, lances, inicio0).fen; const solucao = lances.slice(inicio0); const lado = new Chess(base).turn();
   const [feitos, setFeitos] = useState(0); const [entrou, setEntrou] = useState(alunoComeca); const [estado, setEstado] = useState<'joga' | 'conferindo' | 'errou' | 'resposta' | 'fim'>('joga');
   const [errou, setErrou] = useState(false); const [grau, setGrau] = useState(0); const [msg, setMsg] = useState(''); const [ruim, setRuim] = useState<{ fen: string; ultimo: string; resposta?: string } | null>(null);
@@ -21,7 +21,7 @@ export function Resolver({ titulo, subtitulo, fen, lances, alunoComeca, cartao, 
 
   function terminar(ok: boolean, mostrar: boolean) {
     if (acabou.current) return; acabou.current = true;
-    const explicacao = cartao?.explicacao || porque({ fen: base, melhorPv: solucao, melhorNota: { cp: 300, mate: mateNoFim ? Math.ceil(solucao.length / 2) : null } }, undefined, undefined, 'é o lance mais forte da posição');
+    const explicacao = cartao?.explicacao || propria || porque({ fen: base, melhorPv: solucao, melhorNota: { cp: 300, mate: mateNoFim ? Math.ceil(solucao.length / 2) : null } }, undefined, undefined, 'é o lance mais forte da posição');
     const extra = aoTerminar({ ok, dicas: grau, ms: Date.now() - t0.current, explicacao, fenAluno: base, solucao }); setFinal([explicacao, extra].filter(Boolean).join('\n')); setEstado(mostrar ? 'resposta' : 'fim'); setPasso(mostrar ? 0 : solucao.length); setRuim(null);
   }
   async function jogar(uci: string) {
@@ -42,7 +42,7 @@ export function Resolver({ titulo, subtitulo, fen, lances, alunoComeca, cartao, 
     setEstado('conferindo'); setTimeout(() => { if (!vivo.current) return; som('lance'); setFeitos(n + 1); if (n + 1 >= solucao.length) terminar(!errou, false); else { setEstado('joga'); setGrau((x) => x); setMsg('Isso! Continue.'); } }, 600);
   }
   const g = new Chess(pos.fen); const peca = esperado && g.get(esperado.slice(0, 2) as any); const nomes: Record<string, string> = { p: 'o peão', n: 'o cavalo', b: 'o bispo', r: 'a torre', q: 'a dama', k: 'o rei' };
-  const dica = grau === 1 ? (cartao ? 'Antes de jogar, veja o que o adversário ameaça e quais peças estão sem defesa.' : 'Olhe primeiro os xeques, depois as capturas, depois as ameaças.') : grau === 2 && peca ? `A peça que joga é ${nomes[peca.type]} de ${esperado.slice(0, 2)}.` : grau >= 3 ? `Leve ${nomes[peca ? peca.type : 'p']} para ${esperado?.slice(2, 4)}.` : '';
+  const dica = grau === 1 ? (ideia && !feitos ? ideia : cartao ? 'Antes de jogar, veja o que o adversário ameaça e quais peças estão sem defesa.' : 'Olhe primeiro os xeques, depois as capturas, depois as ameaças.') : grau === 2 && peca ? `A peça que joga é ${nomes[peca.type]} de ${esperado.slice(0, 2)}.` : grau >= 3 ? `Leve ${nomes[peca ? peca.type : 'p']} para ${esperado?.slice(2, 4)}.` : '';
   const acabouJa = estado === 'fim' || estado === 'resposta';
   const vista = acabouJa ? posicaoEm(base, solucao, passo) : ruim ? ruim : entrou ? pos : { fen, ultimo: undefined };
   const formas = acabouJa ? (passo < solucao.length && passo % 2 === 0 ? [seta(solucao[passo], 'green'), ...(passo === 0 && cartao?.jogado ? [seta(cartao.jogado, 'red')] : [])] : []) : estado === 'errou' && ruim?.resposta ? [seta(ruim.resposta, 'red')] : estado === 'joga' && grau >= 2 ? (grau === 2 ? [casa(esperado.slice(0, 2))] : [seta(esperado, 'blue')]) : [];
