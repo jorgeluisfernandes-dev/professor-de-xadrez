@@ -68,6 +68,10 @@ describe('arquivo de curso', () => {
     const copia = memoria.exportar(); memoria.apagarTudo(); expect(cursos()).toHaveLength(1); memoria.remover('prefs', 'curso:exemplo'); expect(cursos()).toHaveLength(0);
     expect(abrirArquivo(JSON.stringify(base()))).toContain('pronto'); expect(JSON.parse(copia).dados.prefs.some((x: any) => x.id === 'curso:exemplo')).toBe(true); memoria.apagarTudo(); memoria.remover('prefs', 'curso:exemplo');
   });
+  it('aceita solução que termina com a resposta do adversário', async () => {
+    const { lerCurso } = await import('../src/nucleo/aulas'); const j = base(); Object.assign(j.curso.modulos[0].aulas[0].posicoes[0], { fen: '4rk2/8/8/8/2Q5/6K1/8/8 b - - 0 1', lances: ['e8e3', 'g3f4'] }); expect(lerCurso(j).modulos[0].aulas).toHaveLength(1);
+    const k = base(); k.curso.modulos[0].aulas[0].posicoes[0].lances = []; expect(() => lerCurso(k)).toThrow('posição 1');
+  });
   it('recusa arquivo com defeito sem guardar nada', async () => {
     const { abrirArquivo, cursos } = await import('../src/nucleo/aulas'); const ruim = (f: (j: any) => void) => { const j = base(); f(j); return () => abrirArquivo(JSON.stringify(j)); };
     expect(ruim((j) => { j.curso.modulos[0].aulas[0].posicoes[0].lances = ['a1b2']; })).toThrow('posição 1'); expect(ruim((j) => { j.curso.modulos[0].aulas[0].posicoes[0].fen = 'x'; })).toThrow('posição 1');

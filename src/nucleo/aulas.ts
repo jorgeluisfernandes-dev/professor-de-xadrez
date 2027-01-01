@@ -26,7 +26,7 @@ export function lerCurso(j: any): Omit<Curso, 'em'> {
       if (a.fonte && !/^https:\/\//.test(a.fonte.url)) delete a.fonte;
       a.posicoes.forEach((p: PosicaoAula, i: number) => {
         const defeito = () => new Error(`A posição ${i + 1} da aula “${a.nome}” está com defeito no arquivo.`);
-        if (![p?.id, p?.nome, p?.fen, p?.ideia, p?.quadro].every(ehTexto) || !Array.isArray(p.lances) || p.lances.length % 2 !== 1 || validarFen(p.fen)) throw defeito();
+        if (![p?.id, p?.nome, p?.fen, p?.ideia, p?.quadro].every(ehTexto) || !Array.isArray(p.lances) || !p.lances.length || validarFen(p.fen)) throw defeito();
         try { const g = new Chess(p.fen); for (const u of p.lances) g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { throw defeito(); }
       });
     } }
