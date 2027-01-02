@@ -3,7 +3,7 @@ import { chave } from './posicao';
 import type { Julgamento } from './julgar';
 import type { Exercicio } from './curso';
 
-const amanha = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(5, 0, 0, 0); return d; };
+export const amanha = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(5, 0, 0, 0); return d; };
 /** Guarda o erro no Banco de Capivaradas. A mesma posição nunca entra duas vezes: ela volta para revisão. */
 export function guardarErro(j: Julgamento, origem: string): Cartao | null {
   if (!j.explicacao) return null;

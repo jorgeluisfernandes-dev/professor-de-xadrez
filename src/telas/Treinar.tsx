@@ -4,7 +4,8 @@ import { FORCA_MAXIMA } from '../nucleo/adversario';
 import { guardarExercicio } from '../nucleo/cartoes';
 import { memoria, novoId } from '../nucleo/memoria';
 import { cursos, type Aula as TAula } from '../nucleo/aulas';
-import { AbrirArquivo, Aula, PaginaCurso } from './Aula';
+import type { Passo } from '../nucleo/escolha';
+import { AbrirArquivo, Aula, PaginaCurso, Serie } from './Aula';
 import { Resolver } from './Resolver';
 import { Fala, Icone, useMemoria } from './comum';
 import type { Pedido } from './Jogar';
@@ -12,13 +13,14 @@ import type { Pedido } from './Jogar';
 export function registrarFinal(id: string, ok: boolean) { memoria.salvar('tentativas', { id: novoId(), tipo: 'final', ref: id, tema: 'finais', ok, ms: 0, dicas: 0 }); }
 export function Treinar({ direto, ir, jogarPosicao }: { direto: boolean; ir: (t: string) => void; jogarPosicao: (p: Pedido) => void }) {
   const m = useMemoria(); const [pronto, setPronto] = useState(false); const [falha, setFalha] = useState(false);
-  const [sessao, setSessao] = useState<Modulo[] | null>(null), [aula, setAula] = useState<Modulo | null>(null), [especial, setEspecial] = useState<TAula | null>(null), [msg, setMsg] = useState('');
+  const [sessao, setSessao] = useState<Modulo[] | null>(null), [aula, setAula] = useState<Modulo | null>(null), [especial, setEspecial] = useState<TAula | null>(null), [serie, setSerie] = useState<{ nome: string; passos: Passo[] } | null>(null), [msg, setMsg] = useState('');
   const carregar = () => { setFalha(false); carregarExercicios().then(() => setPronto(true)).catch(() => setFalha(true)); };
   useEffect(() => { carregar(); if (direto) { const d = temaDoDia().modulo; if (m.um('niveis', d.id)) setSessao([d]); else setAula(d); } }, []);
   if (especial) return <Aula aula={especial} aoSair={() => setEspecial(null)} jogarPosicao={jogarPosicao} />;
+  if (serie) return <Serie {...serie} aoSair={() => setSerie(null)} />;
   const lista = cursos(), aberto = lista.find((c) => c.id === m.prefs.cursoAberto);
   const topo = <><h1>{lista.length ? 'Cursos' : 'Seu curso'}</h1>{lista.length > 0 && <div className="opcoes cursos">{[{ id: '', nome: 'Curso do Claude' }, ...lista].map((c) => <button key={c.id} className="grande" aria-pressed={(aberto?.id ?? '') === c.id} onClick={() => { setMsg(''); m.mudarPrefs({ cursoAberto: c.id }); }}>{c.nome}</button>)}</div>}</>;
-  if (aberto && !sessao && !aula) return <PaginaCurso curso={aberto} topo={topo} msg={msg} aoMsg={setMsg} aoAbrir={(a) => { setMsg(''); setEspecial(a); window.scrollTo(0, 0); }} />;
+  if (aberto && !sessao && !aula) return <PaginaCurso curso={aberto} topo={topo} msg={msg} aoMsg={setMsg} aoAbrir={(a) => { setMsg(''); setEspecial(a); window.scrollTo(0, 0); }} aoSerie={(nome, passos) => { setMsg(''); setSerie({ nome, passos }); window.scrollTo(0, 0); }} />;
   if (falha) return <div className="pagina estreita"><h1>Treinar</h1><p>Os exercícios não carregaram. Verifique a internet na primeira vez que abrir o aplicativo.</p><button className="principal" onClick={carregar}>Tentar de novo</button></div>;
   if (!pronto) return <div className="pagina estreita"><p>Carregando exercícios…</p></div>;
   if (aula) return <div className="pagina estreita"><h1>{aula.nome}</h1><Fala texto={aula.aula.join('\n')} /><div className="pilha"><button className="principal grande" onClick={() => { setSessao([aula]); setAula(null); }}>Começar exercícios</button><button className="simples" onClick={() => setAula(null)}>Voltar à trilha</button></div></div>;

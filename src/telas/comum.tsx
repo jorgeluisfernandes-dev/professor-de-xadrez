@@ -40,7 +40,7 @@ export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo }: 
   useEffect(() => { api.current = Chessground(el.current!, { animation: { duration: 220 }, premovable: { enabled: false }, drawable: { enabled: false, visible: true, brushes: { green: { key: 'g', color: '#0b7a35', opacity: 0.92, lineWidth: 13 }, red: { key: 'r', color: '#c0160c', opacity: 0.85, lineWidth: 13 }, blue: { key: 'b', color: '#0a3fb8', opacity: 0.9, lineWidth: 13 }, yellow: { key: 'y', color: '#c77700', opacity: 0.9, lineWidth: 13 } } as any }, highlight: { lastMove: true, check: true }, movable: { free: false }, draggable: { showGhost: true }, coordinates: true });
     // O tabuleiro pode ter mudado de lugar (letra maior, título, rolagem): mede de novo a cada toque.
     const medir = () => api.current?.state.dom.bounds.clear(); const alvo = el.current!; alvo.addEventListener('pointerdown', medir, true); alvo.addEventListener('touchstart', medir, { capture: true, passive: true }); alvo.addEventListener('mousedown', medir, true);
-    const ro = new ResizeObserver(() => { api.current?.redrawAll(); const alto = alvo.querySelector<HTMLElement>('cg-container')?.offsetHeight; if (alto) alvo.closest<HTMLElement>('.com-regua')?.style.setProperty('--alto', alto + 'px'); }); // a barra fica da altura exata do tabuleiro
+    const ro = new ResizeObserver(() => { if (!alvo.offsetWidth) return; api.current?.redrawAll(); const alto = alvo.querySelector<HTMLElement>('cg-container')?.offsetHeight; if (alto) alvo.closest<HTMLElement>('.com-regua')?.style.setProperty('--alto', alto + 'px'); }); // a barra fica da altura exata do tabuleiro
     ro.observe(el.current!); return () => { ro.disconnect(); api.current?.destroy(); }; }, []);
   useEffect(() => { setPromo(null); }, [fen]);
   useEffect(() => {
@@ -79,10 +79,11 @@ export function Miniatura({ fen, lado }: { fen: string; lado: 'w' | 'b' }) {
 }
 
 // ---- Texto do professor -------------------------------------------------------
-export function Fala({ children, tom = 'neutro', titulo, texto }: { children?: ReactNode; tom?: 'neutro' | 'bom' | 'ruim' | 'alerta'; titulo?: string; texto?: string }) {
-  const t = [titulo, texto].filter(Boolean).join('. ');
+/** `antes` aparece entre o título e o texto. `voz` troca o que é lido em voz alta. */
+export function Fala({ children, tom = 'neutro', titulo, texto, antes, voz }: { children?: ReactNode; tom?: 'neutro' | 'bom' | 'ruim' | 'alerta'; titulo?: string; texto?: string; antes?: ReactNode; voz?: string }) {
+  const t = voz ?? [titulo, texto].filter(Boolean).join('. ');
   useEffect(() => { if (memoria.prefs.vozAuto && t) falar(t); return calar; }, [t]);
-  return <section className={`fala ${tom}`} aria-live="polite">{titulo && <h2>{titulo}</h2>}{texto && texto.split('\n').map((x, i) => <p key={i}>{x}</p>)}{children}
+  return <section className={`fala ${tom}`} aria-live="polite">{titulo && <h2>{titulo}</h2>}{antes}{texto && texto.split('\n').map((x, i) => <p key={i}>{x}</p>)}{children}
     {texto && 'speechSynthesis' in window && <button className="ouvir" onClick={() => falar(t)}><Icone n="som" /> Ouvir</button>}</section>;
 }
 /** Percorre uma sequência de lances no tabuleiro. */
@@ -101,6 +102,8 @@ const D: Record<string, string> = {
 };
 export const Icone = ({ n }: { n: keyof typeof D | string }) => <svg className="icone" viewBox="0 0 24 24" aria-hidden><path d={D[n]} /></svg>;
 
+/** O nome da abertura fica sempre à vista, também depois da resposta. */
+export const NomeAbertura = ({ nome }: { nome?: string }) => (nome ? <p className="abertura-nome"><small>Abertura</small><strong>{nome}</strong></p> : null);
 export function Tela({ tabuleiro, children, topo }: { tabuleiro: ReactNode; children: ReactNode; topo?: ReactNode }) { return <div className="mesa"><div className="lado-tab">{topo}{tabuleiro}</div><div className="lado-texto">{children}</div></div>; }
 export function Confirmar({ rotulo, pergunta, sim, aoConfirmar, className }: { rotulo: string; pergunta: string; sim: string; aoConfirmar: () => void; className?: string }) {
   const [a, setA] = useState(false);

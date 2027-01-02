@@ -4,13 +4,13 @@ import { julgar, equivalente } from '../nucleo/julgar';
 import { porque, resumoChance } from '../nucleo/professor';
 import { san } from '../nucleo/notacao';
 import type { Cartao } from '../nucleo/memoria';
-import { Fala, Icone, Sequencia, Tabuleiro, Tela, casa, motor, posicaoEm, seta, som } from './comum';
+import { Fala, Icone, NomeAbertura, Sequencia, Tabuleiro, Tela, casa, motor, posicaoEm, seta, som } from './comum';
 
 export interface Resultado { ok: boolean; dicas: number; ms: number; explicacao: string; fenAluno: string; solucao: string[] }
-interface Props { titulo: string; subtitulo?: string; fen: string; lances: string[]; alunoComeca: boolean; cartao?: Cartao; ideia?: string; explicacao?: string; aoTerminar: (r: Resultado) => string | undefined; aoProxima: () => void; rotuloProxima: string; aoSair: () => void }
+interface Props { titulo: string; subtitulo?: string; abertura?: string; fen: string; lances: string[]; alunoComeca: boolean; cartao?: Cartao; ideia?: string; explicacao?: string; aoTerminar: (r: Resultado) => string | undefined; aoProxima: () => void; rotuloProxima: string; aoSair: () => void }
 
 /** Resolve exercícios de vários lances e cartões do Banco de Capivaradas. */
-export function Resolver({ titulo, subtitulo, fen, lances, alunoComeca, cartao, ideia, explicacao: propria, aoTerminar, aoProxima, rotuloProxima, aoSair }: Props) {
+export function Resolver({ titulo, subtitulo, abertura, fen, lances, alunoComeca, cartao, ideia, explicacao: propria, aoTerminar, aoProxima, rotuloProxima, aoSair }: Props) {
   const inicio0 = alunoComeca ? 0 : 1; const base = posicaoEm(fen, lances, inicio0).fen; const solucao = lances.slice(inicio0); const lado = new Chess(base).turn();
   const [feitos, setFeitos] = useState(0); const [entrou, setEntrou] = useState(alunoComeca); const [estado, setEstado] = useState<'joga' | 'conferindo' | 'errou' | 'resposta' | 'fim'>('joga');
   const [errou, setErrou] = useState(false); const [grau, setGrau] = useState(0); const [msg, setMsg] = useState(''); const [ruim, setRuim] = useState<{ fen: string; ultimo: string; resposta?: string } | null>(null);
@@ -48,6 +48,7 @@ export function Resolver({ titulo, subtitulo, fen, lances, alunoComeca, cartao, 
   const formas = acabouJa ? (passo < solucao.length && passo % 2 === 0 ? [seta(solucao[passo], 'green'), ...(passo === 0 && cartao?.jogado ? [seta(cartao.jogado, 'red')] : [])] : []) : estado === 'errou' && ruim?.resposta ? [seta(ruim.resposta, 'red')] : estado === 'joga' && grau >= 2 ? (grau === 2 ? [casa(esperado.slice(0, 2))] : [seta(esperado, 'blue')]) : [];
   const jogadoSan = cartao?.jogado ? san(new Chess(cartao.fen).move(cartao.jogado).san) : '';
   return <Tela topo={<h1 className="titulo-tab">{titulo}</h1>} tabuleiro={<Tabuleiro fen={vista.fen} ultimo={vista.ultimo ?? (!alunoComeca && entrou && !acabouJa ? lances[0] : undefined)} lado={lado} jogavel={estado === 'joga' && entrou} aoJogar={jogar} formas={formas} />}>
+    <NomeAbertura nome={abertura} />
     {!acabouJa && estado !== 'errou' && <Fala titulo={`${lado === 'w' ? 'Brancas' : 'Pretas'} jogam`} texto={[subtitulo, jogadoSan ? `Nesta posição você jogou ${jogadoSan}. Encontre um lance melhor.` : 'Encontre o melhor lance.', msg, dica].filter(Boolean).join('\n')}>
       <div className="pilha"><button disabled={estado !== 'joga' || grau >= 3} onClick={() => setGrau(grau + 1)}><Icone n="dica" /> {grau >= 3 ? 'Não há mais dicas' : grau ? 'Mais uma dica' : 'Dica'}</button><button className="simples" disabled={estado !== 'joga'} onClick={() => terminar(false, true)}>Não sei, mostrar resposta</button></div></Fala>}
     {estado === 'errou' && <Fala tom="alerta" titulo="Ainda não" texto={msg}><div className="pilha"><button className="principal" onClick={() => { setRuim(null); setMsg(''); setEstado('joga'); }}><Icone n="desfazer" /> Tentar de novo</button><button onClick={() => terminar(false, true)}>Mostrar resposta</button></div></Fala>}

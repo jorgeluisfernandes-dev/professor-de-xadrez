@@ -1,11 +1,12 @@
 import { createEmptyCard, fsrs, Rating, type Card, type Grade } from 'ts-fsrs';
 import type { Classe } from './avaliacao';
+import type { Grau, PosicaoAula } from './aulas';
 
 export interface Base { id: string; em: number; fora?: boolean } // em = última alteração
 export interface LanceSalvo { san: string; uci: string; fen: string; aluno: boolean; classe?: Classe; queda?: number; antes?: number; melhor?: string; pv?: string[]; tema?: string; texto?: string }
 export interface Partida extends Base { inicio: number; cor: 'w' | 'b'; nivel: number; adaptavel: boolean; fenInicial: string; lances: LanceSalvo[]; resultado: 'v' | 'd' | 'e' | '*'; motivo?: string; precisao?: number | null; origem: 'app' | 'importada'; titulo?: string }
-export interface Cartao extends Base { tipo: 'capivarada' | 'exercicio'; fen: string; jogado?: string; melhor: string; pv: string[]; refutacao: string[]; aceitos: string[]; solucao?: string[]; problema: string; explicacao: string; tema: string; classe?: Classe; queda?: number; origem?: string; criado: number; vezes: number; srs: Card }
-export interface Tentativa extends Base { tipo: 'exercicio' | 'revisao' | 'abertura' | 'final' | 'aula'; ref: string; tema: string; ok: boolean; ms: number; dicas: number }
+export interface Cartao extends Base { tipo: 'capivarada' | 'exercicio'; fen: string; jogado?: string; melhor: string; pv: string[]; refutacao: string[]; aceitos: string[]; solucao?: string[]; problema: string; explicacao: string; tema: string; classe?: Classe; queda?: number; origem?: string; criado: number; vezes: number; srs: Card; escolha?: PosicaoAula }
+export interface Tentativa extends Base { tipo: 'exercicio' | 'revisao' | 'abertura' | 'final' | 'aula'; ref: string; tema: string; ok: boolean; ms: number; dicas: number; grau?: Grau }
 export interface NivelTema extends Base { nivel: number; n: number; certos: number }
 export interface Abertura extends Base { srs: Card; vezes: number; erros: number }
 export interface Prefs extends Base {

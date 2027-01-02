@@ -77,4 +77,26 @@ describe('arquivo de curso', () => {
     expect(ruim((j) => { j.curso.modulos[0].aulas[0].posicoes[0].lances = ['a1b2']; })).toThrow('posição 1'); expect(ruim((j) => { j.curso.modulos[0].aulas[0].posicoes[0].fen = 'x'; })).toThrow('posição 1');
     expect(ruim((j) => { j.versao = 9; })).toThrow('mais nova'); expect(ruim((j) => { delete j.curso.modulos; })).toThrow('incompleto'); expect(() => abrirArquivo('oi')).toThrow('não é uma cópia'); expect(cursos()).toHaveLength(0);
   });
+  describe('exercícios de escolha', () => {
+    const escolha = () => ({ id: '1', nome: 'Centro', abertura: 'Abertura de exemplo', ponto: 'Centro', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', chegada: ['e2e4', 'e7e5'], lances: ['g1f3', 'b8c6'], ideia: 'i', quadro: 'q',
+      opcoes: [{ lance: 'g1f3', grau: 'otimo', texto: 'Ataca {Nf3}', linha: ['g1f3', 'b8c6'] }, { lance: 'b1c3', grau: 'bom', texto: 'b' }, { lance: 'd1h5', grau: 'fraco', texto: 'f' }] });
+    const curso = (...ps: any[]) => { const j: any = base(); j.versao = 2; j.curso.modulos[0].aulas[0].posicoes = ps; return j; };
+    it('aceita o formato novo e recusa grau, linha ou chegada que não fecham', async () => {
+      const { lerCurso } = await import('../src/nucleo/aulas'); expect(lerCurso(curso(escolha())).modulos).toHaveLength(1);
+      const ruim = (f: (p: any) => void) => () => { const p = escolha(); f(p); lerCurso(curso(p)); };
+      expect(ruim((p) => { p.opcoes[1].grau = 'médio'; })).toThrow('posição 1'); expect(ruim((p) => { p.opcoes[0].grau = 'bom'; })).toThrow('posição 1'); expect(ruim((p) => { p.chegada = ['e2e4', 'c7c5']; })).toThrow('posição 1');
+      expect(ruim((p) => { p.opcoes[1].linha = ['g1f3']; })).toThrow('posição 1'); expect(ruim((p) => { p.opcoes[2].lance = 'd1h6'; })).toThrow('posição 1');
+    });
+    it('ótimo resolve, bom volta em três dias, fraco volta amanhã, e estilo nunca é erro', async () => {
+      const { guardarEscolha, situacao, pontoFraco, serieDoPonto, posicaoAtual } = await import('../src/nucleo/escolha'); const { abrirArquivo, cursos } = await import('../src/nucleo/aulas'); const { memoria, diasAte, novoId } = await import('../src/nucleo/memoria');
+      memoria.apagarTudo(); abrirArquivo(JSON.stringify(curso(...['1', '2', '3', '4'].map((id) => ({ ...escolha(), id }))))); const mod = cursos()[0].modulos[0], a = mod.aulas[0], p = a.posicoes[0] as any;
+      const fez = (id: string, grau: 'otimo' | 'bom' | 'fraco') => { memoria.salvar('tentativas', { id: novoId(), tipo: 'aula', ref: `a1:${id}`, tema: 'aula', ok: grau !== 'fraco', ms: 1, dicas: 0, grau }); return guardarEscolha(p, `a1:${id}`, grau); };
+      expect(fez('1', 'otimo')).toBeUndefined(); expect(fez('2', 'bom')).toContain('3 dias'); expect(pontoFraco(mod)).toBeNull(); expect(fez('3', 'fraco')).toContain('amanhã');
+      expect(memoria.um('cartoes', 'e:aula:a1:1')).toBeUndefined(); expect(diasAte(memoria.um('cartoes', 'e:aula:a1:2')!.srs)).toBe(3); expect(diasAte(memoria.um('cartoes', 'e:aula:a1:3')!.srs)).toBe(1);
+      expect(situacao(a)).toEqual(['feita', 'boa', 'tentada', 'nova']); expect(pontoFraco(mod)).toEqual({ ponto: 'Centro', vistas: 3, dificeis: 2 }); expect(serieDoPonto(mod, 'Centro').map((x) => x.p.id)).toEqual(['3', '2', '4', '1']);
+      expect(guardarEscolha({ ...p, estilo: true }, 'a1:4', 'fraco')).toBeUndefined(); expect(memoria.um('cartoes', 'e:aula:a1:4')).toBeUndefined(); expect(posicaoAtual('e:aula:a1:2', { ...p, nome: 'velha' }).nome).toBe('Centro');
+      memoria.salvar('tentativas', { id: novoId(), tipo: 'revisao', ref: 'e:aula:a1:3', tema: 'aberturas', ok: true, ms: 1, dicas: 0, grau: 'otimo' }); expect(situacao(a)[2]).toBe('feita');
+      memoria.apagarTudo(); cursos().forEach((c) => memoria.remover('prefs', c.id));
+    });
+  });
 });
