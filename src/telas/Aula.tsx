@@ -7,6 +7,7 @@ import { Escolher } from './Escolher';
 import { Marcar } from './Marcar';
 import { Resolver } from './Resolver';
 import { Confirmar, Fala, Miniatura, useMemoria } from './comum';
+import { FORCA_MAXIMA } from '../nucleo/adversario';
 import type { Pedido } from './Jogar';
 
 /** Botão que abre um arquivo de curso ou uma cópia do progresso. Sem filtro de tipo: no Android, o filtro às vezes impede de escolher o arquivo. */
@@ -51,10 +52,11 @@ export function Aula({ aula, aoSair, jogarPosicao }: { aula: TAula; aoSair: () =
   if (i !== null) {
     return <Exercicio key={i} aula={aula} p={aula.posicoes[i]} titulo={`${aula.nome.split(':')[0]}, ${i + 1} de ${total}`} rotuloProxima={i + 1 < total ? 'Próxima posição' : 'Concluir a aula'} aoProxima={() => abrir(i + 1 < total ? i + 1 : null)} aoSair={() => abrir(null)} />;
   }
+  const vencidas = new Set(memoria.todos('tentativas').filter((t) => t.tipo === 'final' && t.ok).map((t) => t.ref));
   return <div className="pagina"><h1>{aula.nome}</h1><Fala texto={aula.intro.map(textoAula).join('\n')} />
     <p><strong>{feitas} de {total}</strong> resolvidas{boas > 0 && `, ${boas} com lance bom`}.{feitas === total && ' Aula completa, parabéns!'}</p>
     <div className="linha"><button className="principal grande" onClick={() => abrir(proxima < 0 ? 0 : proxima)}>{proxima < 0 ? 'Fazer de novo' : nova < 0 ? 'Refazer as que faltam' : feitas || sit.includes('tentada') ? 'Continuar' : 'Começar'}</button><button className="simples" onClick={aoSair}>Voltar ao curso</button></div>
-    <div className="grade">{aula.posicoes.map((p, k) => { const cor = p.fen.split(' ')[1] as 'w' | 'b'; return <article key={p.id} className="cartao"><Miniatura fen={p.fen} lado={cor} /><h3>{k + 1}. {p.abertura ?? (sit[k] === 'nova' ? 'Posição nova' : p.nome)}</h3>{p.abertura && sit[k] !== 'nova' && <p>{p.nome}</p>}<p>{p.casas ? 'Marcar casas. ' : cor === 'w' ? 'Brancas jogam. ' : 'Pretas jogam. '}{sit[k] === 'feita' ? <span className="etq">{p.opcoes && !p.estilo ? 'Lance ótimo' : 'Resolvida'}</span> : sit[k] === 'boa' ? <span className="etq">{p.casas ? 'Quase tudo' : 'Lance bom'}</span> : sit[k] === 'tentada' && <span className="etq erro">Na revisão</span>}</p>
-      <div className="linha"><button onClick={() => abrir(k)}>{sit[k] === 'nova' ? 'Resolver' : 'Refazer'}</button>{sit[k] !== 'nova' && <button className="simples" onClick={() => jogarPosicao({ fen: p.fen, cor, nivel: memoria.prefs.nivelAdversario, titulo: `${k + 1}. ${p.nome}` })}>Jogar contra o computador</button>}</div></article>; })}</div>
+    <div className="grade">{aula.posicoes.map((p, k) => { const cor = p.fen.split(' ')[1] as 'w' | 'b'; return <article key={p.id} className="cartao"><Miniatura fen={p.fen} lado={cor} /><h3>{k + 1}. {p.abertura ?? (sit[k] === 'nova' ? 'Posição nova' : p.nome)}</h3>{p.abertura && sit[k] !== 'nova' && <p>{p.nome}</p>}<p>{p.casas ? 'Marcar casas. ' : cor === 'w' ? 'Brancas jogam' : 'Pretas jogam'}{!p.casas && (p.objetivo === 'v' ? ' e ganham. ' : p.objetivo === 'e' ? ' e empatam. ' : '. ')}{vencidas.has(refDe(aula, p.id)) && <><span className="etq melhor">Feita contra o computador</span>{' '}</>}{sit[k] === 'feita' ? <span className="etq">{p.opcoes && !p.estilo ? 'Lance ótimo' : 'Resolvida'}</span> : sit[k] === 'boa' ? <span className="etq">{p.casas ? 'Quase tudo' : 'Lance bom'}</span> : sit[k] === 'tentada' && <span className="etq erro">Na revisão</span>}</p>
+      <div className="linha"><button onClick={() => abrir(k)}>{sit[k] === 'nova' ? 'Resolver' : 'Refazer'}</button>{sit[k] !== 'nova' && <button className="simples" onClick={() => jogarPosicao({ fen: p.fen, cor, titulo: `${k + 1}. ${p.nome}`, ...(p.objetivo ? { nivel: FORCA_MAXIMA, final: { id: refDe(aula, p.id), objetivo: p.objetivo, dica: `${p.objetivo === 'v' ? 'Objetivo: vencer.' : 'Objetivo: empatar.'} ${textoAula(p.ideia)}` } } : { nivel: memoria.prefs.nivelAdversario }) })}>Jogar contra o computador</button>}</div></article>; })}</div>
     {aula.fonte && <p className="nota">Posições de “{aula.fonte.nome}”, de {aula.fonte.autor}: <a href={aula.fonte.url} target="_blank" rel="noopener noreferrer">ver o estudo original</a>. As explicações são deste aplicativo.</p>}</div>;
 }

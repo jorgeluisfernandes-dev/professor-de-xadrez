@@ -32,7 +32,7 @@ export function guardarEscolha(p: PosicaoAula, ref: string, grau: Grau): string 
   if (p.estilo || grau === 'otimo') return undefined;
   const id = `e:aula:${ref}`, velho = memoria.um('cartoes', id); if (velho && grau === 'bom') return 'Esta posição já está na sua revisão.';
   const due = amanha(); if (grau === 'bom') due.setDate(due.getDate() + 2);
-  memoria.salvar('cartoes', { id, tipo: 'exercicio', fen: p.fen, melhor: p.lances[0] ?? '', pv: p.lances, solucao: p.lances, refutacao: [], aceitos: [], problema: '', explicacao: p.quadro, tema: p.abertura ? 'aberturas' : 'estrategia', escolha: p, criado: velho?.criado ?? Date.now(), vezes: (velho?.vezes ?? 0) + 1, srs: { ...(velho?.srs.reps ? agendar(velho.srs, 'errei') : novoSrs()), due } });
+  memoria.salvar('cartoes', { id, tipo: 'exercicio', fen: p.fen, melhor: p.lances[0] ?? '', pv: p.lances, solucao: p.lances, refutacao: [], aceitos: [], problema: '', explicacao: p.quadro, tema: p.abertura ? 'aberturas' : p.objetivo ? 'finais' : 'estrategia', escolha: p, criado: velho?.criado ?? Date.now(), vezes: (velho?.vezes ?? 0) + 1, srs: { ...(velho?.srs.reps ? agendar(velho.srs, 'errei') : novoSrs()), due } });
   return grau === 'bom' ? `Esta posição volta em 3 dias, para você ${p.casas ? 'achar todas as casas' : 'procurar o lance ótimo'}.` : 'Esta posição entrou na sua revisão e volta amanhã.';
 }
 
