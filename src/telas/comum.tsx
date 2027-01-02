@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { DrawShape } from '@lichess-org/chessground/draw';
@@ -33,10 +33,17 @@ export function som(tipo: 'lance' | 'certo' | 'errado') {
 export const seta = (uci: string, cor: 'green' | 'red' | 'blue' | 'yellow' = 'green'): DrawShape => ({ orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush: cor });
 export const casa = (c: string, cor: 'green' | 'red' | 'blue' | 'yellow' = 'blue'): DrawShape => ({ orig: c as Key, brush: cor });
 
-export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo }: { fen: string; lado: 'w' | 'b'; jogavel?: boolean; aoJogar?: (uci: string) => void; formas?: DrawShape[]; ultimo?: string }) {
+export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo, aoTocar, pintar = false }: { fen: string; lado: 'w' | 'b'; jogavel?: boolean; aoJogar?: (uci: string) => void; formas?: DrawShape[]; ultimo?: string; aoTocar?: (casa: string) => void; /** Pinta a casa inteira, em vez de só um círculo. */ pintar?: boolean }) {
   const el = useRef<HTMLDivElement>(null), api = useRef<Api | null>(null), jogar = useRef(aoJogar); jogar.current = aoJogar;
   const [promo, setPromo] = useState<{ de: string; para: string; cor: 'w' | 'b' } | null>(null);
   const [volta, setVolta] = useState(0);
+  const toque = useRef<{ x: number; y: number } | null>(null);
+  /** Casa tocada, sem confundir o toque com o gesto de rolar a tela. */
+  const soltar = (e: PointerEvent) => {
+    const i = toque.current; toque.current = null; if (!aoTocar || !i || Math.hypot(e.clientX - i.x, e.clientY - i.y) > 12) return;
+    const b = el.current!.querySelector('cg-board')!.getBoundingClientRect(), c = Math.floor(((e.clientX - b.left) / b.width) * 8), f = Math.floor(((e.clientY - b.top) / b.height) * 8); if (c < 0 || c > 7 || f < 0 || f > 7) return;
+    aoTocar(lado === 'w' ? 'abcdefgh'[c] + (8 - f) : 'abcdefgh'[7 - c] + (f + 1));
+  };
   useEffect(() => { api.current = Chessground(el.current!, { animation: { duration: 220 }, premovable: { enabled: false }, drawable: { enabled: false, visible: true, brushes: { green: { key: 'g', color: '#0b7a35', opacity: 0.92, lineWidth: 13 }, red: { key: 'r', color: '#c0160c', opacity: 0.85, lineWidth: 13 }, blue: { key: 'b', color: '#0a3fb8', opacity: 0.9, lineWidth: 13 }, yellow: { key: 'y', color: '#c77700', opacity: 0.9, lineWidth: 13 } } as any }, highlight: { lastMove: true, check: true }, movable: { free: false }, draggable: { showGhost: true }, coordinates: true });
     // O tabuleiro pode ter mudado de lugar (letra maior, título, rolagem): mede de novo a cada toque.
     const medir = () => api.current?.state.dom.bounds.clear(); const alvo = el.current!; alvo.addEventListener('pointerdown', medir, true); alvo.addEventListener('touchstart', medir, { capture: true, passive: true }); alvo.addEventListener('mousedown', medir, true);
@@ -46,14 +53,14 @@ export function Tabuleiro({ fen, lado, jogavel, aoJogar, formas = [], ultimo }: 
   useEffect(() => {
     const g = new Chess(fen), cor = g.turn() === 'w' ? 'white' as const : 'black' as const; const dests = new Map<Key, Key[]>();
     if (jogavel) for (const m of g.moves({ verbose: true })) dests.set(m.from as Key, [...(dests.get(m.from as Key) ?? []), m.to as Key]);
-    api.current!.set({ fen, orientation: lado === 'w' ? 'white' : 'black', turnColor: cor, check: g.isCheck() ? cor : false, lastMove: ultimo ? [ultimo.slice(0, 2) as Key, ultimo.slice(2, 4) as Key] : undefined, selectable: { enabled: !!jogavel }, draggable: { enabled: !!jogavel, showGhost: true },
+    api.current!.set({ fen, orientation: lado === 'w' ? 'white' : 'black', turnColor: cor, highlight: { custom: new Map(pintar ? formas.map((f) => [f.orig, 'marca-' + f.brush] as [Key, string]) : []) }, check: g.isCheck() ? cor : false, lastMove: ultimo ? [ultimo.slice(0, 2) as Key, ultimo.slice(2, 4) as Key] : undefined, selectable: { enabled: !!jogavel }, draggable: { enabled: !!jogavel, showGhost: true },
       movable: { color: jogavel ? cor : undefined, dests, showDests: true, events: { after: (de, para) => {
         const p = g.get(de as Square);
         if (p?.type === 'p' && (para[1] === '8' || para[1] === '1')) setPromo({ de, para, cor: p.color }); else { jogar.current?.(de + para); setVolta((v) => v + 1); } // o tabuleiro sempre volta a mostrar a posição oficial
       } } } });
     api.current!.setAutoShapes(formas);
   }, [fen, lado, jogavel, ultimo, JSON.stringify(formas), volta]);
-  return <div className="tabuleiro" data-vez={jogavel ? "sim" : "nao"}><div ref={el} className="cg-wrap" />
+  return <div className={`tabuleiro ${aoTocar ? 'toca' : ''}`} data-vez={jogavel ? "sim" : "nao"} onPointerDown={aoTocar && ((e) => { toque.current = { x: e.clientX, y: e.clientY }; })} onPointerUp={aoTocar && soltar} onPointerCancel={() => { toque.current = null; }}><div ref={el} className="cg-wrap" />
     {promo && <div className="promocao" role="dialog" aria-label="Escolha a peça da promoção"><p>Promover a:</p><div className="linha">
       {([['q', 'Dama', 'queen'], ['r', 'Torre', 'rook'], ['b', 'Bispo', 'bishop'], ['n', 'Cavalo', 'knight']] as const).map(([t, n, c]) =>
         <button key={t} onClick={() => { const p = promo; setPromo(null); aoJogar?.(p.de + p.para + t); setVolta((v) => v + 1); }}><span className="cg-wrap amostra">{/* peça */}<i className={`peca-${c}-${promo.cor}`} /></span>{n}</button>)}
@@ -102,8 +109,8 @@ const D: Record<string, string> = {
 };
 export const Icone = ({ n }: { n: keyof typeof D | string }) => <svg className="icone" viewBox="0 0 24 24" aria-hidden><path d={D[n]} /></svg>;
 
-/** O nome da abertura fica sempre à vista, também depois da resposta. */
-export const NomeAbertura = ({ nome }: { nome?: string }) => (nome ? <p className="abertura-nome"><small>Abertura</small><strong>{nome}</strong></p> : null);
+/** O nome da abertura (ou o tema da aula) fica sempre à vista, também depois da resposta. */
+export const NomeAbertura = ({ nome, rotulo = 'Abertura' }: { nome?: string; rotulo?: string }) => (nome ? <p className="abertura-nome"><small>{rotulo}</small><strong>{nome}</strong></p> : null);
 export function Tela({ tabuleiro, children, topo }: { tabuleiro: ReactNode; children: ReactNode; topo?: ReactNode }) { return <div className="mesa"><div className="lado-tab">{topo}{tabuleiro}</div><div className="lado-texto">{children}</div></div>; }
 export function Confirmar({ rotulo, pergunta, sim, aoConfirmar, className }: { rotulo: string; pergunta: string; sim: string; aoConfirmar: () => void; className?: string }) {
   const [a, setA] = useState(false);

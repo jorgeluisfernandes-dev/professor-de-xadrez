@@ -10,7 +10,7 @@ interface Props { p: PosicaoAula; titulo: string; aoTerminar: (r: Escolha) => st
 const ORDEM: Record<Grau, number> = { otimo: 0, bom: 1, fraco: 2 };
 const TOM: Record<Grau, 'bom' | 'neutro' | 'alerta'> = { otimo: 'bom', bom: 'bom', fraco: 'alerta' };
 
-/** Exercício de abertura: vale a melhor escolha, e cada lance (ótimo, bom ou fraco) tem a sua explicação. */
+/** Exercício de escolha: vale a melhor escolha, e cada lance (ótimo, bom ou fraco) tem a sua explicação. */
 export function Escolher({ p, titulo, aoTerminar, aoProxima, rotuloProxima, aoSair }: Props) {
   const lado = new Chess(p.fen).turn(), nomeDe = (uci: string) => san(uciParaMove(new Chess(p.fen), uci).san);
   const [estado, setEstado] = useState<'joga' | 'conferindo' | 'avaliado' | 'fim'>('joga'), [dicas, setDicas] = useState(0), [chegada, setChegada] = useState<number | null>(null);
@@ -37,7 +37,7 @@ export function Escolher({ p, titulo, aoTerminar, aoProxima, rotuloProxima, aoSa
   const quadro = textoAula(p.quadro), texto = atual ? textoAula(atual.texto) : '', verRota = p.chegada && p.chegada.length > 0;
   const tituloFim = p.estilo ? 'Escolha de estilo' : !primeiro ? 'A melhor escolha' : primeiro.grau === 'otimo' ? 'Ótimo lance!' : ultimo.grau === 'otimo' ? 'Agora sim, o lance ótimo!' : 'Compare os lances';
   return <Tela topo={<h1 className="titulo-tab">{titulo}</h1>} tabuleiro={<Tabuleiro fen={vista.fen} ultimo={vista.ultimo} lado={lado} jogavel={estado === 'joga' && chegada === null} aoJogar={jogar} formas={formas} />}>
-    <NomeAbertura nome={p.abertura} />
+    <NomeAbertura nome={p.abertura ?? p.tema} rotulo={p.abertura ? 'Abertura' : 'Tema'} />
     {chegada !== null && <Fala titulo="Como se chegou aqui"><Sequencia fen={inicio} ucis={p.chegada!} passo={chegada} aoMudar={setChegada} nome="Lances até a posição" /><div className="pilha"><button className="principal" onClick={() => setChegada(null)}>Voltar ao exercício</button></div></Fala>}
     {chegada === null && (estado === 'joga' || estado === 'conferindo') && <Fala titulo={estado === 'conferindo' ? 'Conferindo o lance…' : `${lado === 'w' ? 'Brancas' : 'Pretas'} jogam`} texto={[textoAula(p.pergunta ?? 'Qual é a melhor escolha? Pode haver mais de um lance bom.'), dica].filter(Boolean).join('\n')}>
       <div className="pilha"><button disabled={estado !== 'joga' || dicas > 1} onClick={() => setDicas(dicas + 1)}><Icone n="dica" /> {dicas > 1 ? 'Não há mais dicas' : dicas ? 'Mais uma dica' : 'Dica'}</button>{verRota && <button disabled={estado !== 'joga'} onClick={() => setChegada(p.chegada!.length)}>Ver como se chegou aqui</button>}<button className="simples" disabled={estado !== 'joga'} onClick={() => terminar(feitos, principal)}>{p.estilo ? 'Ver os caminhos' : 'Não sei, mostrar resposta'}</button></div></Fala>}

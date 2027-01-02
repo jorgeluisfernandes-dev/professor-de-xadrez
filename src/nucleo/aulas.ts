@@ -8,7 +8,12 @@ import { validarFen } from './posicao';
 export interface PosicaoAula {
   id: string; nome: string; fen: string; lances: string[]; ideia: string; quadro: string; recusa?: string;
   /** Aberturas: o nome fica sempre à vista; `chegada` são os lances que levam de `inicio` (ou da posição inicial) até `fen`. */
-  abertura?: string; inicio?: string; chegada?: string[]; pergunta?: string;
+  abertura?: string;
+  /** Meio-jogo: o assunto da aula, também sempre à vista. */
+  tema?: string;
+  /** Exercício de marcar casas: as casas fracas do adversário. Não tem lances. */
+  casas?: string[];
+  inicio?: string; chegada?: string[]; pergunta?: string;
   /** Exercício de escolha: cada lance previsto tem um grau e a sua explicação. `estilo`: vários caminhos certos, nunca conta como erro. */
   opcoes?: Opcao[]; estilo?: boolean;
   /** O princípio treinado, para descobrir onde o aluno mais erra. */
@@ -36,7 +41,7 @@ function conferirOpcoes(p: PosicaoAula) {
 /** Confere o arquivo inteiro antes de guardar: textos, posições e cada lance das soluções. */
 export function lerCurso(j: any): Omit<Curso, 'em'> {
   if (!temFormatoDeCurso(j)) throw new Error('Este arquivo não é um curso do Professor de Xadrez.');
-  if (j.versao > 2) throw new Error('Este curso foi feito para uma versão mais nova. Atualize o aplicativo.');
+  if (j.versao > 3) throw new Error('Este curso foi feito para uma versão mais nova. Atualize o aplicativo.');
   const c = j.curso, ids = new Set<string>(); if (!ehTexto(c?.id) || !ehTexto(c.nome) || !Array.isArray(c.modulos)) throw new Error('O arquivo do curso está incompleto.');
   for (const m of c.modulos) { if (!ehTexto(m?.id) || !ehTexto(m.nome) || !Array.isArray(m.aulas)) throw new Error('O arquivo do curso está incompleto.');
     for (const a of m.aulas) {
@@ -44,7 +49,7 @@ export function lerCurso(j: any): Omit<Curso, 'em'> {
       if (a.fonte && !/^https:\/\//.test(a.fonte.url)) delete a.fonte;
       a.posicoes.forEach((p: PosicaoAula, i: number) => {
         const defeito = () => new Error(`A posição ${i + 1} da aula “${a.nome}” está com defeito no arquivo.`);
-        if (![p?.id, p?.nome, p?.fen, p?.ideia, p?.quadro].every(ehTexto) || !Array.isArray(p.lances) || !p.lances.length || validarFen(p.fen)) throw defeito();
+        if (![p?.id, p?.nome, p?.fen, p?.ideia, p?.quadro].every(ehTexto) || !Array.isArray(p.lances) || !(p.casas ? Array.isArray(p.casas) && p.casas.length && p.casas.every((c) => /^[a-h][1-8]$/.test(c)) : p.lances.length) || validarFen(p.fen)) throw defeito();
         try { const g = new Chess(p.fen); for (const u of p.lances) mover(g, u); if (p.chegada) { const h = new Chess(p.inicio); for (const u of p.chegada) mover(h, u); if (casas(h.fen()) !== casas(p.fen)) throw 0; } if (p.opcoes) conferirOpcoes(p); } catch { throw defeito(); }
       });
     } }

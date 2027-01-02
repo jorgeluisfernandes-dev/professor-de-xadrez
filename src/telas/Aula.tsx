@@ -4,6 +4,7 @@ import { abrirArquivo, textoAula, type Aula as TAula, type Curso } from '../nucl
 import { guardarExercicio } from '../nucleo/cartoes';
 import { memoria, novoId } from '../nucleo/memoria';
 import { Escolher } from './Escolher';
+import { Marcar } from './Marcar';
 import { Resolver } from './Resolver';
 import { Confirmar, Fala, Miniatura, useMemoria } from './comum';
 import type { Pedido } from './Jogar';
@@ -30,7 +31,8 @@ function PontoFraco({ mod, aoSerie }: { mod: Curso['modulos'][number]; aoSerie: 
 /** Um exercício da aula: de escolha, quando a posição tem lances com grau, ou de sequência. Guarda o resultado e o que precisa voltar na revisão. */
 function Exercicio({ aula, p, titulo, rotuloProxima, aoProxima, aoSair }: Passo & { titulo: string; rotuloProxima: string; aoProxima: () => void; aoSair: () => void }) {
   const m = useMemoria(), ref = refDe(aula, p.id), base = { id: novoId(), tipo: 'aula' as const, ref, tema: 'aula' };
-  if (p.opcoes) return <Escolher key={ref} p={p} titulo={titulo} rotuloProxima={rotuloProxima} aoProxima={aoProxima} aoSair={aoSair}
+  const Tela = p.casas ? Marcar : Escolher;
+  if (p.opcoes || p.casas) return <Tela key={ref} p={p} titulo={titulo} rotuloProxima={rotuloProxima} aoProxima={aoProxima} aoSair={aoSair}
     aoTerminar={({ grau, ms, dicas }) => { m.salvar('tentativas', { ...base, ok: !!p.estilo || grau !== 'fraco', ms, dicas, grau: p.estilo ? 'otimo' : grau }); return guardarEscolha(p, ref, grau); }} />;
   const explicacao = [p.quadro, p.recusa].filter(Boolean).map((x) => textoAula(x!)).join('\n');
   return <Resolver key={ref} titulo={titulo} subtitulo={p.pergunta ? textoAula(p.pergunta) : aula.chamada} abertura={p.abertura} fen={p.fen} lances={p.lances} alunoComeca ideia={textoAula(p.ideia)} explicacao={explicacao}
@@ -52,7 +54,7 @@ export function Aula({ aula, aoSair, jogarPosicao }: { aula: TAula; aoSair: () =
   return <div className="pagina"><h1>{aula.nome}</h1><Fala texto={aula.intro.map(textoAula).join('\n')} />
     <p><strong>{feitas} de {total}</strong> resolvidas{boas > 0 && `, ${boas} com lance bom`}.{feitas === total && ' Aula completa, parabéns!'}</p>
     <div className="linha"><button className="principal grande" onClick={() => abrir(proxima < 0 ? 0 : proxima)}>{proxima < 0 ? 'Fazer de novo' : nova < 0 ? 'Refazer as que faltam' : feitas || sit.includes('tentada') ? 'Continuar' : 'Começar'}</button><button className="simples" onClick={aoSair}>Voltar ao curso</button></div>
-    <div className="grade">{aula.posicoes.map((p, k) => { const cor = p.fen.split(' ')[1] as 'w' | 'b'; return <article key={p.id} className="cartao"><Miniatura fen={p.fen} lado={cor} /><h3>{k + 1}. {p.abertura ?? (sit[k] === 'nova' ? 'Posição nova' : p.nome)}</h3>{p.abertura && sit[k] !== 'nova' && <p>{p.nome}</p>}<p>{cor === 'w' ? 'Brancas' : 'Pretas'} jogam. {sit[k] === 'feita' ? <span className="etq">{p.opcoes && !p.estilo ? 'Lance ótimo' : 'Resolvida'}</span> : sit[k] === 'boa' ? <span className="etq">Lance bom</span> : sit[k] === 'tentada' && <span className="etq erro">Na revisão</span>}</p>
+    <div className="grade">{aula.posicoes.map((p, k) => { const cor = p.fen.split(' ')[1] as 'w' | 'b'; return <article key={p.id} className="cartao"><Miniatura fen={p.fen} lado={cor} /><h3>{k + 1}. {p.abertura ?? (sit[k] === 'nova' ? 'Posição nova' : p.nome)}</h3>{p.abertura && sit[k] !== 'nova' && <p>{p.nome}</p>}<p>{p.casas ? 'Marcar casas. ' : cor === 'w' ? 'Brancas jogam. ' : 'Pretas jogam. '}{sit[k] === 'feita' ? <span className="etq">{p.opcoes && !p.estilo ? 'Lance ótimo' : 'Resolvida'}</span> : sit[k] === 'boa' ? <span className="etq">{p.casas ? 'Quase tudo' : 'Lance bom'}</span> : sit[k] === 'tentada' && <span className="etq erro">Na revisão</span>}</p>
       <div className="linha"><button onClick={() => abrir(k)}>{sit[k] === 'nova' ? 'Resolver' : 'Refazer'}</button>{sit[k] !== 'nova' && <button className="simples" onClick={() => jogarPosicao({ fen: p.fen, cor, nivel: memoria.prefs.nivelAdversario, titulo: `${k + 1}. ${p.nome}` })}>Jogar contra o computador</button>}</div></article>; })}</div>
     {aula.fonte && <p className="nota">Posições de “{aula.fonte.nome}”, de {aula.fonte.autor}: <a href={aula.fonte.url} target="_blank" rel="noopener noreferrer">ver o estudo original</a>. As explicações são deste aplicativo.</p>}</div>;
 }

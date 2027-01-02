@@ -7,7 +7,7 @@ export interface Modulo { id: string; nome: string; temas: string[]; meta: numbe
 export const NOME_TEMA: Record<string, string> = {
   hangingPiece: 'Peça sem defesa', mateIn1: 'Mate em 1', mateIn2: 'Mate em 2', mateIn3: 'Mate em 3', fork: 'Garfo', pin: 'Cravada', skewer: 'Espeto',
   backRankMate: 'Mate na última fileira', discoveredAttack: 'Ataque descoberto', finais: 'Finais', trappedPiece: 'Peça presa', defesa: 'Defesa', desvio: 'Tirar o defensor', promocao: 'Peão passado',
-  mateSofrido: 'Mate sofrido', combinacao: 'Combinação do adversário', posicional: 'Plano e posição', chancePerdida: 'Chance perdida', mateSacrificio: 'Exercício de aula', aula: 'Exercício de aula', aberturas: 'Aberturas',
+  mateSofrido: 'Mate sofrido', combinacao: 'Combinação do adversário', posicional: 'Plano e posição', chancePerdida: 'Chance perdida', mateSacrificio: 'Exercício de aula', aula: 'Exercício de aula', aberturas: 'Aberturas', estrategia: 'Estratégia',
 };
 // Trilha do curso: do que mais decide partidas entre 800 e 1000 ao que vem depois.
 export const TRILHA: Modulo[] = [

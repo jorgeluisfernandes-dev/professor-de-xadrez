@@ -5,6 +5,7 @@ import { san } from '../nucleo/notacao';
 import { Chess } from 'chess.js';
 import { notaDoGrau, posicaoAtual } from '../nucleo/escolha';
 import { Escolher, type Escolha } from './Escolher';
+import { Marcar } from './Marcar';
 import { Resolver, type Resultado } from './Resolver';
 import { Confirmar, Miniatura, useMemoria } from './comum';
 
@@ -31,13 +32,14 @@ export function Revisar({ direto, ir }: { direto: boolean; ir: (t: string) => vo
       <p>{todos.length} {todos.length === 1 ? 'posição guardada' : 'posições guardadas'}, {vencidos.length} para rever hoje.</p>
       {vencidos.length > 0 && <button className="principal grande" onClick={() => { setFila(vencidos.slice(0, MAX_REVISOES)); setI(0); }}>Rever agora ({Math.min(vencidos.length, MAX_REVISOES)})</button>}
       <label className="campo">Mostrar<select value={filtro} onChange={(e) => { setFiltro(e.target.value); setLimite(12); }}><option value="todos">Todos os temas</option>{temas.map((t) => <option key={t} value={t}>{NOME_TEMA[t] ?? t}</option>)}</select></label>
-      <div className="grade">{lista.slice(0, limite).map((c) => { const g = new Chess(c.fen); return <article key={c.id} className="cartao"><Miniatura fen={c.fen} lado={g.turn()} /><h3>{c.escolha?.abertura ?? NOME_TEMA[c.tema] ?? c.tema}</h3>
-        <p>{c.jogado ? <>Você jogou <strong>{san(new Chess(c.fen).move(c.jogado).san)}</strong>. </> : c.escolha ? 'Falta achar o lance ótimo. ' : 'Exercício que você não acertou. '}{c.vezes > 1 && `Aconteceu ${c.vezes} vezes. `}Volta {quando(c.srs)}.</p>
+      <div className="grade">{lista.slice(0, limite).map((c) => { const g = new Chess(c.fen); return <article key={c.id} className="cartao"><Miniatura fen={c.fen} lado={g.turn()} /><h3>{c.escolha?.abertura ?? c.escolha?.tema ?? NOME_TEMA[c.tema] ?? c.tema}</h3>
+        <p>{c.jogado ? <>Você jogou <strong>{san(new Chess(c.fen).move(c.jogado).san)}</strong>. </> : c.escolha?.casas ? 'Falta marcar todas as casas. ' : c.escolha ? 'Falta achar o lance ótimo. ' : 'Exercício que você não acertou. '}{c.vezes > 1 && `Aconteceu ${c.vezes} vezes. `}Volta {quando(c.srs)}.</p>
         <div className="linha"><button onClick={() => setAvulso(c)}>Treinar</button><Confirmar className="simples" rotulo="Remover" pergunta="Remover do banco?" sim="Remover" aoConfirmar={() => m.remover('cartoes', c.id)} /></div></article>; })}</div>
       {lista.length > limite && <button onClick={() => setLimite(limite + 12)}>Mostrar mais</button>}</>}
   </div>;
 }
 function Exercicio({ c, titulo, rotulo, registrar, aoProxima, aoSair }: { c: Cartao; titulo: string; rotulo: string; registrar: boolean; aoProxima: () => void; aoSair: () => void }) {
-  if (c.escolha) return <Escolher p={posicaoAtual(c.id, c.escolha)} titulo={titulo} rotuloProxima={rotulo} aoProxima={aoProxima} aoSair={aoSair} aoTerminar={(r) => (registrar ? registrarEscolha(c, r) : undefined)} />;
+  const p = c.escolha && posicaoAtual(c.id, c.escolha), Tela = p?.casas ? Marcar : Escolher;
+  if (p) return <Tela p={p} titulo={titulo} rotuloProxima={rotulo} aoProxima={aoProxima} aoSair={aoSair} aoTerminar={(r) => (registrar ? registrarEscolha(c, r) : undefined)} />;
   return <Resolver titulo={titulo} fen={c.fen} lances={c.solucao ?? [c.melhor]} alunoComeca cartao={c} rotuloProxima={rotulo} aoProxima={aoProxima} aoSair={aoSair} aoTerminar={(r) => (registrar ? registrarRevisao(c, r) : undefined)} />;
 }

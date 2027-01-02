@@ -32,8 +32,8 @@ export function guardarEscolha(p: PosicaoAula, ref: string, grau: Grau): string 
   if (p.estilo || grau === 'otimo') return undefined;
   const id = `e:aula:${ref}`, velho = memoria.um('cartoes', id); if (velho && grau === 'bom') return 'Esta posição já está na sua revisão.';
   const due = amanha(); if (grau === 'bom') due.setDate(due.getDate() + 2);
-  memoria.salvar('cartoes', { id, tipo: 'exercicio', fen: p.fen, melhor: p.lances[0], pv: p.lances, solucao: p.lances, refutacao: [], aceitos: [], problema: '', explicacao: p.quadro, tema: 'aberturas', escolha: p, criado: velho?.criado ?? Date.now(), vezes: (velho?.vezes ?? 0) + 1, srs: { ...(velho?.srs.reps ? agendar(velho.srs, 'errei') : novoSrs()), due } });
-  return grau === 'bom' ? 'Esta posição volta em 3 dias, para você procurar o lance ótimo.' : 'Esta posição entrou na sua revisão e volta amanhã.';
+  memoria.salvar('cartoes', { id, tipo: 'exercicio', fen: p.fen, melhor: p.lances[0] ?? '', pv: p.lances, solucao: p.lances, refutacao: [], aceitos: [], problema: '', explicacao: p.quadro, tema: p.abertura ? 'aberturas' : 'estrategia', escolha: p, criado: velho?.criado ?? Date.now(), vezes: (velho?.vezes ?? 0) + 1, srs: { ...(velho?.srs.reps ? agendar(velho.srs, 'errei') : novoSrs()), due } });
+  return grau === 'bom' ? `Esta posição volta em 3 dias, para você ${p.casas ? 'achar todas as casas' : 'procurar o lance ótimo'}.` : 'Esta posição entrou na sua revisão e volta amanhã.';
 }
 
 // ---- O que o aluno já fez e onde mais erra -----------------------------------
@@ -69,6 +69,6 @@ export function serieDoPonto(m: ModuloCurso, ponto: string, max = 6): Passo[] {
 /** A versão mais nova da posição, se o curso foi atualizado depois que ela entrou na revisão. */
 export function posicaoAtual(cartaoId: string, guardada: PosicaoAula): PosicaoAula {
   const r = cartaoId.replace(/^e:aula:/, ''), lista = (memoria.todos('prefs') as unknown as Curso[]).filter((c) => c.id.startsWith('curso:'));
-  for (const c of lista) for (const m of c.modulos) for (const a of m.aulas) { const p = r.startsWith(`${a.id}:`) && a.posicoes.find((x) => refDe(a, x.id) === r); if (p && p.opcoes) return p; }
+  for (const c of lista) for (const m of c.modulos) for (const a of m.aulas) { const p = r.startsWith(`${a.id}:`) && a.posicoes.find((x) => refDe(a, x.id) === r); if (p && (p.opcoes || p.casas)) return p; }
   return guardada;
 }

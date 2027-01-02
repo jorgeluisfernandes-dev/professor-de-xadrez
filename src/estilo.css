@@ -60,3 +60,5 @@ cg-board square.move-dest{background:radial-gradient(#06381b 24%,transparent 25%
 .abertura-nome{display:grid;gap:0;border-left:6px solid var(--azul2);padding:.1rem 0 .1rem .7rem}.abertura-nome strong{font-size:1.15rem;line-height:1.25}
 .graus button{display:grid;gap:0;justify-items:center;padding:.25rem .8rem;min-width:4.6rem;line-height:1.2}.graus small{color:inherit}.graus .otimo,.graus .bom{border-color:var(--certo)}.graus .otimo{border-width:4px}.graus .fraco{border-color:var(--alerta);border-style:dashed}
 .ideia{display:grid;gap:.35rem}.ideia p{max-width:62ch}.fala.bom .abertura-nome strong{color:inherit}
+.tabuleiro.toca{cursor:pointer;-webkit-tap-highlight-color:transparent}
+cg-board square.marca-blue{background:#ffd23fe6}cg-board square.marca-green{background:#37c46be6}cg-board square.marca-red{background:#ff6a5ce6}cg-board square.marca-yellow{background:#ffb02ee6}
